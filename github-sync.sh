@@ -1,7 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/bash
 
 
-
 # =====================================
 # 🚀 AUTOMAÇÃO DE SINCRONIZAÇÃO GITHUB
 # Compatível Termux / Android
@@ -13,8 +12,8 @@ set -e  # Parar em caso de erro
 # 🔧 Configuração
 # =====================================
 GITHUB_USERNAME="ronilson-users"
-REPO_NAME="gitlens-acode-cm"
-PROJECT_DIR="/data/data/com.termux/files/home/AcodeCm6/OS_TOP/gitlens-acode-cm"
+REPO_NAME="gitlens-plugin-cm6"
+PROJECT_DIR="/data/data/com.termux/files/home/DEV/Acode_Cm6/OS_TOP/CREATE/gitlens-plugin-cm6"
 
 GITHUB_EMAIL="ronilson.stos@gmail.com"
 

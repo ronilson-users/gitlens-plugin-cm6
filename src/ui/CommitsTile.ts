@@ -42,7 +42,7 @@ export function mountCommitsTile(
     const myToken = ++renderToken;
 
     listEl.innerHTML = "";
-    listEl.appendChild(createLoading("Carregando histórico..."));
+    listEl.appendChild(createLoading("Loading history..."));
 
     try {
       const [commits, tags] = await Promise.all([
@@ -57,7 +57,7 @@ export function mountCommitsTile(
       if (myToken !== renderToken) return;
       console.error("[CommitsTile] log falhou:", err);
       listEl.innerHTML = "";
-      listEl.appendChild(renderCommitEmpty("Não foi possível carregar o histórico."));
+      listEl.appendChild(renderCommitEmpty("Unable to load history."));
       tile.setBadge(null);
     }
   }
@@ -67,7 +67,7 @@ export function mountCommitsTile(
     tile.setBadge(commits.length ? String(commits.length) : null);
 
     if (commits.length === 0) {
-      listEl.appendChild(renderCommitEmpty("Nenhum commit ainda."));
+      listEl.appendChild(renderCommitEmpty("No commits yet."));
       return;
     }
     for (const c of commits) {

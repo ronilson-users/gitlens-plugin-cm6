@@ -320,8 +320,8 @@ export function mountChangesTiles(
     inFlight = true;
     const myToken = ++renderToken;
 
-    changesTile.setContent(createLoading("Carregando mudanças..."));
-    stagedTile.setContent(createLoading("Carregando staged..."));
+    changesTile.setContent(createLoading("Loading Changes..."));
+    stagedTile.setContent(createLoading("Loading Staged..."));
 
     try {
       const rows = await repo.status();
@@ -525,14 +525,14 @@ const reloadOne = async (filepath: string): Promise<void> => {
 
     if (mode === "unstaged") {
       actions.appendChild(
-        makeActionButton("+", "Adicionar ao stage", "gl-changes-item__action--stage", () =>
+        makeActionButton("+", "Add to stage", "gl-changes-item__action--stage", () =>
           void stage(row, item),
         ),
       );
       actions.appendChild(
         makeActionButton(
           ICON_TRASH,
-          "Descartar mudanças",
+          "Discard changes",
           "gl-changes-item__action--discard",
           () => void discard(row, item),
           true,
@@ -540,7 +540,7 @@ const reloadOne = async (filepath: string): Promise<void> => {
       );
     } else {
       actions.appendChild(
-        makeActionButton("–", "Remover do stage", "gl-changes-item__action--unstage", () =>
+        makeActionButton("–", "Remove to stage", "gl-changes-item__action--unstage", () =>
           void unstage(row, item),
         ),
       );
@@ -617,7 +617,7 @@ const reloadOne = async (filepath: string): Promise<void> => {
     const rows = cache.filter((r) => r.unstaged);
     btn.disabled = true;
     const original = btn.textContent;
-    btn.textContent = "Adicionando...";
+    btn.textContent = "Adding...";
     try {
       for (const row of rows) {
         if (row.workdir === 0) await repo.remove(row.filepath);
@@ -643,13 +643,13 @@ function renderError(err: unknown, onRetry: () => void): HTMLElement {
   const message = document.createElement("p");
   message.className = "gl-message gl-message--error";
   const text = err instanceof Error ? err.message : String(err);
-  message.textContent = `⚠️ Erro ao carregar mudanças: ${text}`;
+  message.textContent = `⚠️ Try again: ${text}`;
   wrapper.appendChild(message);
 
   const retryBtn = document.createElement("button");
   retryBtn.type = "button";
   retryBtn.className = "gl-btn gl-btn--secondary";
-  retryBtn.textContent = "Tentar novamente";
+  retryBtn.textContent = "Try again";
   retryBtn.addEventListener("click", onRetry);
   wrapper.appendChild(retryBtn);
 

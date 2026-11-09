@@ -13,6 +13,7 @@
 // atual, mostramos uma mensagem clara em vez de mandar um filepath errado
 // pro isomorphic-git.
 
+
 import { Tile } from "./Tile";
 import { GitRepo, type CommitInfo } from "../core/git/gitRepo";
 import { classifyGitError } from "../core/git/gitErrors";
@@ -23,6 +24,7 @@ import {
 import { createLoading } from "./Loading";
 import pathUtil from "../Fs/path";
 import { renderCommitItem, renderCommitEmpty } from "./commitItem";
+
 
 /**
  * Calcula o path relativo ao repo (o que o isomorphic-git espera em
@@ -40,6 +42,8 @@ import { renderCommitItem, renderCommitEmpty } from "./commitItem";
  * daria um path errado pro isomorphic-git (que exige relativo à raiz do
  * repo, não só o nome do arquivo).
  */
+
+
 export function computeRepoRelativePath(
   file: ActiveFileInfo,
   repoDir: string,
@@ -87,14 +91,14 @@ export function mountFileHistoryTile(
 
     if (!file) {
       tile.setBadge(null);
-      renderEmpty("Nenhum arquivo aberto.");
+      renderEmpty("No file open.");
       return;
     }
 
     const filepath = computeRepoRelativePath(file, repo.dir);
     if (!filepath) {
       tile.setBadge(null);
-      renderEmpty("Este arquivo não está dentro do repositório atual.");
+      renderEmpty("This file is not within the current repository.");
       return;
     }
 
@@ -115,13 +119,13 @@ export function mountFileHistoryTile(
       // (código desconhecido, erro de fs/rede) é falha de verdade.
       if (classifyGitError(err).code === "NotFoundError") {
         tile.setBadge(null);
-        renderEmpty("Nenhum commit tocou este arquivo ainda.");
+        renderEmpty("No commit has touched this file yet.");
         return;
       }
 
       console.error("[FileHistoryTile] log falhou:", err, { filepath });
       tile.setBadge(null);
-      renderEmpty("Não foi possível carregar o histórico deste arquivo.");
+      renderEmpty("Unable to load the history for this file.");
     }
   }
 
@@ -130,7 +134,7 @@ export function mountFileHistoryTile(
     tile.setBadge(commits.length ? String(commits.length) : null);
 
     if (commits.length === 0) {
-      renderEmpty("Nenhum commit tocou este arquivo ainda.");
+      renderEmpty("No commit has touched this file yet.");
       return;
     }
     for (const c of commits) listEl.appendChild(renderCommitItem(c));
