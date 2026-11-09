@@ -1,3 +1,3 @@
-# gitlens-plugin-cm6
+# gitlens-acode-cm
 
 Projeto sincronizado automaticamente via script Termux.
