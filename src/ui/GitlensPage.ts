@@ -1,0 +1,93 @@
+// ui/GitlensPage.ts
+//
+// Página nativa do Acode (Editor Components > Page) usada pelo plugin
+// GitLens para mostrar conteúdo fora da sidebar — log completo, detalhes
+// de um commit, diff em tela cheia, etc.
+//
+// Referência: https://docs.acode.app/docs/editor-components/page
+
+// -----------------------------------------------------------------
+// Tipagem mínima da API `page`/`actionStack` do Acode. Se o projeto já
+// tiver essas interfaces em globals.d.ts, remova as duplicatas daqui
+// e importe de lá.
+// -----------------------------------------------------------------
+interface AcodePage {
+	body: HTMLElement;
+	header: HTMLElement;
+	innerHTML: string;
+	textContent: string;
+	lead?: HTMLElement;
+	appendBody(...elements: HTMLElement[]): void;
+	appendOuter(...elements: HTMLElement[]): void;
+	on(event: string, callback: (...args: unknown[]) => void): void;
+	off(event: string, callback: (...args: unknown[]) => void): void;
+	setTitle(title: string): void;
+	hide(): void;
+	show?: () => void;
+}
+
+interface AcodePageOptions {
+	lead?: HTMLElement;
+	tail?: HTMLElement;
+}
+
+type AcodePageFactory = (title: string, options?: AcodePageOptions) => AcodePage;
+
+interface ActionStackEntry {
+	id: string;
+	action: () => void;
+}
+
+interface ActionStack {
+	push(entry: ActionStackEntry): void;
+	remove(id: string): void;
+	pop(): void;
+}
+
+const ACTION_STACK_ID = "gitlens-page";
+
+export interface GitlensPage {
+	page: AcodePage;
+	open: () => void;
+	close: () => void;
+}
+
+/**
+ * Cria a página do GitLens e devolve `open`/`close`. A instância é
+ * montada uma única vez; `open()` apenas a exibe (e empilha o botão
+ * "voltar" do Android via actionStack), `close()` a esconde.
+ */
+export function createGitlensPage(): GitlensPage {
+	const pageFactory = acode.require("page") as AcodePageFactory;
+	const actionStack = acode.require("actionStack") as ActionStack;
+
+	const backButton = tag("span", {
+		className: "icon back",
+		onclick: () => close(),
+	});
+
+	const acodePage = pageFactory("GitLens", { lead: backButton });
+
+	const body = tag("div", { className: "gitlens-page__body" });
+	body.innerHTML = `
+		<p>Página do GitLens.</p>
+		<p>Use este espaço para log completo, detalhes de commit, diff em tela cheia, etc.</p>
+	`;
+	acodePage.appendBody(body);
+
+	function open(): void {
+		// Garante que o botão "voltar" do Android feche a página em
+		// vez de sair do Acode (ver doc da Page component).
+		actionStack.push({ id: ACTION_STACK_ID, action: close });
+		app.append(acodePage as unknown as Node);
+	}
+
+	function close(): void {
+		actionStack.remove(ACTION_STACK_ID);
+		acodePage.hide();
+	}
+
+	acodePage.show = open;
+
+	return { page: acodePage, open, close };
+}
