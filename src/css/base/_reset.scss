@@ -1,0 +1,38 @@
+/* ============================================================
+   RESET — escopado no plugin (antes `*` global afetava o Acode todo)
+   ============================================================ */
+
+.container-sidebar-lens,
+.container-sidebar-lens *,
+.container-sidebar-lens *::before,
+.container-sidebar-lens *::after,
+.gl-toast-stack,
+.gl-toast-stack *,
+.gl-toast-stack *::before,
+.gl-toast-stack *::after {
+  box-sizing: border-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .container-sidebar-lens,
+  .container-sidebar-lens *,
+  .container-sidebar-lens *::before,
+  .container-sidebar-lens *::after,
+  .gl-toast-stack,
+  .gl-toast-stack *,
+  .gl-toast-stack *::before,
+  .gl-toast-stack *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* O atributo `hidden` perde pra qualquer `display:` de classe
+   (ex.: .gl-btn é inline-flex, .gl-branch-create__form é flex) —
+   o UA stylesheet tem especificidade mínima. Garante que `el.hidden = true`
+   sempre esconda, em todo o plugin. */
+.container-sidebar-lens [hidden],
+.gl-toast-stack [hidden] {
+  display: none !important;
+}

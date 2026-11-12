@@ -1,0 +1,40 @@
+// src/ui/SettingsPage.ts
+import type { GitlensConfig } from "../utils/settingsStore";
+
+export const FIELDS: Array<{
+  key: keyof GitlensConfig;
+  label: string;
+  type: "text" | "email" | "number" | "boolean" | "password";
+}> = [
+  { key: "userName",         label: "Nome (git config)",     type: "text" },
+  { key: "userEmail",        label: "Email (git config)",    type: "email" },
+  { key: "defaultRemote",    label: "Remote padrão",         type: "text" },
+  { key: "defaultBranch",    label: "Branch padrão",         type: "text" },
+  { key: "gitlabHost",       label: "Host do GitLab",        type: "text" },
+  { key: "autoFetchInterval",label: "Intervalo de fetch (ms)", type: "number" },
+  { key: "diffTool",         label: "Ferramenta de diff",    type: "text" },
+  { key: "excludeGlobs",     label: "Globs ignorados",       type: "text" },
+  { key: "showBlameInline",  label: "Blame inline",          type: "boolean" },
+  { key: "enableStatusBar",  label: "Status bar",            type: "boolean" },
+  { key: "enableNotifications", label: "Notificações",       type: "boolean" },
+  { key: "githubToken",      label: "Token do GitHub",       type: "password" },
+  { key: "gitlabToken",      label: "Token do GitLab",       type: "password" },
+];
+
+// NOTA: com FIELDS exportado, a página nativa de Settings do Acode
+// (Configurações > Plugins > este plugin, ver main.ts -> get setting())
+// já cobre os mesmos campos via prompt/checkbox — inclusive os tokens,
+// como password. Esta função só é necessária se você quiser uma UI
+// própria (dentro do plugin, fora do menu nativo); do contrário pode
+// ser removida.
+export function createSettingsPage() {
+  return {
+    async open() {
+      // Aqui você monta um <div> com um <input> por campo
+      // e um botão "Salvar" que chama settingsStore.setMany(...)
+      // Para os tokens, chama saveToken("githubToken" | "gitlabToken", await prompt(...)).
+      // Ver seu GitlensPage.ts como referência de estrutura.
+    },
+    close() { /* ... */ },
+  };
+}

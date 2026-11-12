@@ -1,0 +1,24 @@
+@use "../abstracts/mixins" as *;
+
+/* ============================================================
+   COMMIT — form de mensagem + botão
+   ============================================================ */
+.gl-commit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.gl-commit-message {
+  @include form-control;
+  padding: 10px 12px;
+  border-radius: var(--tile-radius);
+  line-height: 1.45;
+  resize: vertical;
+  min-height: 72px;
+}
+
+.gl-commit-form .gl-btn {
+  @include submit-button;
+}

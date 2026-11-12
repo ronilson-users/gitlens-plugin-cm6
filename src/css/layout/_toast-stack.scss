@@ -1,0 +1,32 @@
+/* ============================================================
+   TOAST STACK — posicionamento do container (ver _toast.scss
+   pro estilo de cada toast individual)
+
+   Esse arquivo é referenciado por comentário em _toast.scss mas
+   não existia — é a causa mais provável do toast "não renderizar":
+   sem isso, o <div class="gl-toast-stack"> que notify.ts cria e
+   anexa em document.body não tem position/z-index nenhum, então
+   fica sentado no fluxo normal do documento (provavelmente fora da
+   área visível do app, já que o layout do Acode não usa document
+   flow pro shell principal) — ele está no DOM, só invisível.
+   ============================================================ */
+
+.gl-toast-stack {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 999999; // acima de qualquer coisa, inclusive GitlensPage em tela cheia
+
+  display: flex;
+  flex-direction: column-reverse; // mais novo embaixo, empilha pra cima
+  gap: 8px;
+
+  padding: 12px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+
+  pointer-events: none; // o container em si não bloqueia toque; cada .gl-toast reabilita (ver _toast.scss)
+
+  max-width: 480px;
+  margin: 0 auto; // centraliza em telas largas; em mobile ocupa a largura toda (left/right: 0)
+}

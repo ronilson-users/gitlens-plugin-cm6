@@ -1,0 +1,42 @@
+/* ===== Stashes (antes _stashe.scss) ===== */
+.gl-stashes {
+  display: flex;
+  flex-direction: column;
+}
+
+.gl-stash-item {
+  align-items: flex-start;
+  padding: 10px 12px;
+}
+
+/* FIX: `var(--accent, #3b82f6)` — --accent não existe; era sempre o
+   fallback. Agora usa o accent do tema. */
+.gl-stash-item .gl-tags-item__name {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  font-weight: var(--font-weight-semibold);
+  color: var(--accent-color);
+}
+
+.gl-stash-item .gl-tags-item__meta {
+  font-size: 0.8em;
+  color: var(--text-muted);
+  line-height: 1.35;
+  margin-top: 2px;
+  word-break: break-word;
+}
+
+.gl-stash-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+  margin-left: 8px;
+}
+
+.gl-stash-action--primary {
+  color: var(--accent-color);
+}
+
+// NOTA: `.gl-tags-item--busy`, `.gl-tags-form`, `.gl-tags-form__name` e
+// `.gl-tags-form__actions` ficam só em _tags.scss (evita sobrescrever
+// os fixes de overflow dependendo da ordem de import).

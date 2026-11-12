@@ -1,0 +1,27 @@
+/* ============================================================
+   STATUS GIT — Badges
+   Fundos vêm de --git-*-bg (rgba) em vez de color-mix(),
+   que não existe em WebView Android antigo.
+   ============================================================ */
+.gl-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  font-family: var(--font-family);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.gl-status--added     { color: var(--git-added);     background: var(--git-added-bg); }
+.gl-status--modified  { color: var(--git-modified);  background: var(--git-modified-bg); }
+.gl-status--deleted   { color: var(--git-deleted);   background: var(--git-deleted-bg); }
+.gl-status--renamed   { color: var(--git-renamed);   background: var(--git-renamed-bg); }
+.gl-status--untracked { color: var(--git-untracked); background: var(--git-untracked-bg); }
+.gl-status--conflict  { color: var(--git-conflict);  background: var(--git-conflict-bg); }
+.gl-status--ignored   { color: var(--git-ignored);   background: var(--git-ignored-bg); }

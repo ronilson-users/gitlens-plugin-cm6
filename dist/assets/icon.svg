@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="#808080" class="bi bi-gitlens" viewBox="0 0 16 16">
+  <!-- Círculo externo -->
+  <path fill-rule="evenodd" d="M8 15A7 7 0 1 0 8 1a7 7 0 0 0 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/>
+  
+  <!-- Linha vertical de conexão -->
+  <path d="M6.5 4.5h1v6h-1z"/>
+  
+  <!-- Linha diagonal de conexão -->
+  <path d="M7.1 6.15l.8-.6 2.85 3.8-.8.6z"/>
+  
+  <!-- Nó superior -->
+  <circle cx="7" cy="3.5" r="1.5"/>
+  
+  <!-- Nó inferior -->
+  <circle cx="7" cy="11.5" r="1.5"/>
+  
+  <!-- Nó direito -->
+  <circle cx="11" cy="8.5" r="1.5"/>
+</svg>

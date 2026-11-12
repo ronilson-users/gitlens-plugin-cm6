@@ -1,0 +1,65 @@
+@use "../abstracts/mixins" as *;
+
+/* ============================================================
+   COMMIT LIST — histórico (CommitsTile + FileHistoryTile)
+   ============================================================ */
+.gl-commit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.gl-commit-item {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  row-gap: 2px;
+  padding: 8px;
+  border-bottom: 1px solid var(--border-strong);
+  transition: background var(--transition-fast);
+
+  &:last-child { border-bottom: none; }
+
+  @include on-hover {
+    background: var(--bg-hover);
+  }
+}
+
+.gl-commit-item__hash {
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--accent-color);
+  background: var(--accent-bg);
+  padding: 3px 6px;
+  border-radius: 4px;
+  letter-spacing: 0.02em;
+}
+
+.gl-commit-item__message {
+  font-size: var(--font-size-base);
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.gl-commit-item__meta {
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.gl-commit-empty {
+  padding: 12px 8px;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  font-style: italic;
+}

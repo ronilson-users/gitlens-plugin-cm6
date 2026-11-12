@@ -1,0 +1,44 @@
+{
+  "name": "Acode Git Lens",
+  "version": "1.0.0",
+  "description": "TypeScript template for Acode plugins",
+  "main": "dist/main.js",
+  "repository": "",
+  "author": "Ronilson Rsj",
+  "license": "MIT",
+  "dependencies": {
+    "acode-plugin-types": "^1.12.9",
+    "buffer": "^6.0.3",
+    "diff": "^9.0.0",
+    "html-tag-js": "^2.4.15",
+    "isomorphic-git": "^1.32.1",
+    "just-once": "^2.2.0",
+    "style-loader": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/diff": "^7.0.2",
+    "commitizen": "^4.3.2",
+    "esbuild": "^0.27.2",
+    "esbuild-sass-plugin": "^3.7.0",
+    "jsdom": "^30.0.1",
+    "jszip": "^3.10.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.0.0"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "dev": "node esbuild.config.mjs --serve",
+    "build": "tsc --noEmit && node esbuild.config.mjs",
+    "typecheck": "tsc --noEmit",
+    "commit": "cz"
+  },
+  "browserslist": "cover 100%,not android < 5",
+  "config": {
+    "commitizen": {
+      "path": "./node_modules/cz-customizable"
+    },
+    "cz-customizable": {
+      "config": "cz-config.js"
+    }
+  }
+}

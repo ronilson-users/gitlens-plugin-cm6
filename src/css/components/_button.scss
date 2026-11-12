@@ -1,0 +1,180 @@
+@use "../abstracts/mixins" as *;
+
+/* ============================================================
+   BOTÕES
+   Por padrão ocupa 100% da largura da coluna (block). Use
+   .gl-btn--auto pra largura do conteúdo.
+   FIX: removida a `margin: 0 8px` — somada ao width:100% fazia o
+   botão vazar pela direita e obrigava overrides em cada form.
+   ============================================================ */
+.gl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 12px;
+  min-height: var(--touch-target);
+
+  border: 1px solid transparent;
+  border-radius: var(--tile-radius);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color var(--transition-fast),
+              border-color var(--transition-fast),
+              color var(--transition-fast),
+              box-shadow var(--transition-fast),
+              transform var(--transition-fast),
+              opacity var(--transition-fast);
+
+  &:not(:disabled) {
+    @include on-hover {
+      box-shadow: var(--shadow-sm);
+    }
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  @include focus-visible-outline(2px);
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+}
+
+.gl-btn--auto {
+  width: auto;
+}
+
+/* ---------- Variantes de cor ---------- */
+
+/* Primário */
+.gl-btn--primary {
+  background: var(--color-primary);
+  color: #ffffff;
+  border-color: var(--color-primary);
+
+  &:not(:disabled) {
+    @include on-hover {
+      background: var(--color-primary-hover);
+      border-color: var(--color-primary-hover);
+    }
+  }
+}
+
+/* Secundário */
+.gl-btn--secondary {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border-color: var(--border-color);
+
+  &:not(:disabled) {
+    @include on-hover {
+      background: var(--bg-hover);
+      border-color: var(--border-strong);
+    }
+  }
+}
+
+/* Perigo */
+.gl-btn--danger {
+  background: var(--danger-color);
+  color: #ffffff;
+  border-color: var(--danger-color);
+
+  &:not(:disabled) {
+    @include on-hover {
+      background: var(--color-error-hover);
+      border-color: var(--color-error-hover);
+    }
+  }
+}
+
+/* Outline (só borda) */
+.gl-btn--outline {
+  background: transparent;
+  color: var(--text-primary);
+  border-color: var(--border-color);
+
+  &:not(:disabled) {
+    @include on-hover {
+      background: var(--bg-hover);
+      border-color: var(--border-strong);
+    }
+  }
+}
+
+/* Ghost (sem fundo e sem borda) */
+.gl-btn--ghost {
+  background: transparent;
+  color: var(--text-secondary);
+  border-color: transparent;
+
+  &:not(:disabled) {
+    @include on-hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+  }
+}
+
+/* ---------- Tamanhos ---------- */
+
+.gl-btn--sm {
+  padding: 4px 10px;
+  min-height: 28px;
+  font-size: var(--font-size-sm);
+  gap: 4px;
+}
+
+.gl-btn--lg {
+  padding: 10px 16px;
+  font-size: 15px;
+  gap: 8px;
+}
+
+/* ---------- Estado de Loading ---------- */
+
+.gl-btn--loading {
+  position: relative;
+  color: transparent !important; /* esconde o texto */
+  pointer-events: none;
+
+  &::after {
+    content: "";
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: gl-btn-spin 0.6s linear infinite;
+  }
+}
+
+/* Ajuste de cor do spinner conforme a variante */
+.gl-btn--primary.gl-btn--loading::after,
+.gl-btn--danger.gl-btn--loading::after {
+  border-color: rgba(255, 255, 255, 0.3);
+  border-right-color: #ffffff;
+}
+
+.gl-btn--secondary.gl-btn--loading::after,
+.gl-btn--outline.gl-btn--loading::after,
+.gl-btn--ghost.gl-btn--loading::after {
+  border-color: rgba(255, 255, 255, 0.15);
+  border-right-color: var(--text-primary);
+}
+
+@keyframes gl-btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

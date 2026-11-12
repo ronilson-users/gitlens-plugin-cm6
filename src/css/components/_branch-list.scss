@@ -1,0 +1,154 @@
+@use "../abstracts/mixins" as *;
+
+/* ============================================================
+   BRANCH TILE
+   FIX: removidos `.gl-message` / `.gl-message--error` daqui — já
+   existem em _message.scss e, importados depois, sobrescreviam
+   margin, font-size e cor do componente. Também saiu o `*` com
+   box-sizing (agora no _reset, escopado).
+   ============================================================ */
+
+.gl-branch-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 8px 0 4px; /* respiro entre o header "Branch" e o conteúdo */
+}
+
+/* ---------- Form de criar branch ---------- */
+
+.gl-branch-create {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gl-branch-create__form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  // BranchTile.ts usa `form.hidden = true` / `toggleBtn.hidden = true`;
+  // sem isso o `display:flex` / inline-flex do .gl-btn ganha do [hidden].
+  &[hidden] { display: none; }
+}
+
+.gl-branch-create__toggle[hidden] {
+  display: none;
+}
+
+.gl-branch-create__input {
+  @include form-control;
+  margin: 0;
+  min-height: 38px; /* mesma altura visual dos botões abaixo */
+  padding: 8px 12px;
+  background: var(--bg-primary);
+  border-radius: var(--input-form-radius);
+}
+
+.gl-branch-create__actions {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+}
+
+/* Botões do form lado a lado (50% / 50%) */
+.gl-branch-create__form .gl-btn {
+  width: auto;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* ---------- Lista de branches ---------- */
+
+.gl-branch-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gl-branch-list--busy {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.gl-branch-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  min-height: var(--touch-target);
+  border-radius: var(--tile-radius);
+  cursor: pointer;
+  font-size: var(--font-size-base);
+  color: var(--text-primary);
+  transition: background-color var(--transition-fast);
+
+  &:not(.gl-branch-item--current) {
+    @include on-hover {
+      background: var(--bg-hover);
+    }
+  }
+
+  @include focus-visible-outline(-2px);
+}
+
+.gl-branch-item--current {
+  background: var(--accent-bg);
+  cursor: default;
+  font-weight: var(--font-weight-semibold);
+  color: var(--accent-color);
+}
+
+.gl-branch-item__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  flex-shrink: 0;
+  transition: background-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.gl-branch-item--current .gl-branch-item__dot {
+  background: var(--accent-color);
+  box-shadow: 0 0 0 2px var(--accent-bg);
+}
+
+.gl-branch-item__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gl-branch-item--current .gl-branch-item__label {
+  color: var(--accent-color);
+}
+
+.gl-branch-item__badge {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--accent-color);
+  background: var(--accent-bg);
+  padding: 2px 6px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  letter-spacing: 0.02em;
+}
+
+/* ---------- Erro ---------- */
+
+.gl-branch-error {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 0;
+}

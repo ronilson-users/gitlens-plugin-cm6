@@ -1,0 +1,85 @@
+/* ============================================================
+   MIXINS
+   ============================================================ */
+
+/* Hover só em dispositivos com hover real. No touch o :hover
+   "gruda" depois do toque; isso evita. */
+@mixin on-hover {
+  @media (hover: hover) {
+    &:hover {
+      @content;
+    }
+  }
+}
+
+/* Anel de foco dos inputs. A 1ª declaração de box-shadow é fallback
+   pra WebView sem color-mix() (Chrome < 111). */
+@mixin focus-ring {
+  outline: none;
+  border-color: var(--accent-color);
+  box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.25);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 25%, transparent);
+}
+
+/* Foco por teclado (botões, itens clicáveis) */
+@mixin focus-visible-outline($offset: 2px) {
+  &:focus-visible {
+    outline: 2px solid var(--accent-color);
+    outline-offset: $offset;
+  }
+}
+
+/* Base de input/textarea do plugin */
+@mixin form-control {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  font-family: var(--font-family);
+  font-size: var(--font-size-base);
+  transition: border-color var(--transition-fast),
+              box-shadow var(--transition-fast);
+
+  &:focus {
+    @include focus-ring;
+  }
+
+  &::placeholder {
+    color: var(--text-muted);
+    opacity: 1;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+/* Botão de submit de formulário (author/commit): ocupa a largura
+   toda, com "lift" no hover só onde hover existe. */
+@mixin submit-button {
+  width: 100%;
+  margin: 0;
+  justify-content: center;
+  padding: 10px 16px;
+  font-weight: var(--font-weight-semibold);
+  border-radius: var(--tile-radius);
+  transition: background-color var(--transition-fast),
+              border-color var(--transition-fast),
+              opacity var(--transition-fast),
+              transform var(--transition-fast);
+
+  &:not(:disabled) {
+    @include on-hover {
+      transform: translateY(-1px);
+    }
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
