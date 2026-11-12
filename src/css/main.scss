@@ -30,8 +30,9 @@
 @use "components/commit-form";
 @use "components/commit-list";
 @use "components/tags";
-@use "components/stashes";   // renomeado de stashe
+@use "components/stashes";
 @use "components/statusbar";
+@use "components/_guide.scss";
 
 /* Utilities */
 @use "utilities/helpers";

@@ -1,4 +1,4 @@
-// ui/Sidebar.ts   cm6
+// ui/Sidebar.ts
 
 import { RepoWatcher, RepoState } from "../core/watchers/RepoWatcher";
 import { HeadWatcher } from "../core/watchers/HeadWatcher";
@@ -20,7 +20,7 @@ import { mountStashesTile } from "./StashesTile";
 // LineHistoryTile
 import { mountLineHistoryTile } from "./LineHistoryTile";
 
-
+import { mountStartGuideTile, ICON_START_GUIDE } from "./StartGuideTile";
 
 import {
   ICON_BRANCH,
@@ -271,6 +271,19 @@ export class Sidebar {
     // que são baratos e esporádicos.
     this.activeFileWatcher = new ActiveFileWatcher();
 
+    const guideTile = new Tile({
+      title: "Start Guide",
+      defaultOpen: false,
+      icon: ICON_BRANCH,
+      accentColor: "var(--accent-color)",
+      highlightOpen: true,
+    });
+    wrapper.appendChild(guideTile.element);
+    const guideHandle = mountStartGuideTile(guideTile, repo, {
+      onFilesChanged: () => changesHandle.reload(), // ajuste ao nome que o seu handle expõe
+    });
+    this.cleanups.push(guideHandle.unsubscribe);
+
     // ---------------------------------------------------------------
     // Branch
     // ---------------------------------------------------------------
@@ -283,9 +296,7 @@ export class Sidebar {
     });
     branchTile.setContent(createLoading("Carregando branches..."));
     wrapper.appendChild(branchTile.element);
-    this.cleanups.push(
-      mountBranchTile(branchTile, repo, this.headWatcher),
-    );
+    this.cleanups.push(mountBranchTile(branchTile, repo, this.headWatcher));
 
     // ---------------------------------------------------------------
     // Changes + Staged Files (fonte do stagedStore)
@@ -383,9 +394,9 @@ export class Sidebar {
       }),
     );
 
-   // ---------------------------------------------------------------
-   // File History (arquivo ativo)
-   // ---------------------------------------------------------------
+    // ---------------------------------------------------------------
+    // File History (arquivo ativo)
+    // ---------------------------------------------------------------
     const fileHistoryTile = new Tile({
       title: "File History",
       defaultOpen: false,
@@ -401,100 +412,84 @@ export class Sidebar {
     );
     this.cleanups.push(fileHistoryHandle.unsubscribe);
 
-   
-    /**
-     * alterei aqui 
-     *
-     */
-      
-      // ---------------------------------------------------------------
-      // Line History (linha atual do cursor)
-      // ---------------------------------------------------------------
-      
-      const lineHistoryTile = new Tile({
+    // ---------------------------------------------------------------
+    // Line History (linha atual do cursor)
+    // ---------------------------------------------------------------
+
+    const lineHistoryTile = new Tile({
       title: "Line History",
       defaultOpen: false,
       icon: ICON_LINE_HISTORY,
       accentColor: "var(--accent-color)",
       highlightOpen: true,
-      });
-      wrapper.appendChild(lineHistoryTile.element);
-      const lineHistoryHandle = mountLineHistoryTile(
+    });
+    wrapper.appendChild(lineHistoryTile.element);
+    const lineHistoryHandle = mountLineHistoryTile(
       lineHistoryTile,
       repo,
       this.activeFileWatcher,
-      );
-      this.cleanups.push(lineHistoryHandle.unsubscribe);
-      
-     /**
-     * ate aquiaqui 
-     *
-     */
+    );
+    this.cleanups.push(lineHistoryHandle.unsubscribe);
 
-   
+    // ---------------------------------------------------------------
+    // Tags
+    // ---------------------------------------------------------------
+    const tagsTile = new Tile({
+      title: "Tags",
+      defaultOpen: false,
+      icon: ICON_TAG,
+      accentColor: "var(--accent-color)",
+      highlightOpen: true,
+    });
+    tagsTile.setContent(createLoading("Carregando tags..."));
+    wrapper.appendChild(tagsTile.element);
+    const tagsHandle = mountTagsTile(tagsTile, repo);
+    this.cleanups.push(tagsHandle.unsubscribe);
+    /* TODO   */
+    // Tags não recarrega sozinha depois de um commit (não existe
+    // "tagging automático" aqui), mas registramos um reload defensivo
+    // por segurança. Separado do onCommit lá em cima porque tagsHandle
+    // só existe depois de commitHandle já ter sido montado (ordem de
+    // montagem dos tiles) — não dá pra referenciar tagsHandle de dentro
+    // daquele callback.
+    this.cleanups.push(
+      commitHandle.onCommit(() => {
+        void tagsHandle.reload();
+      }),
+    );
 
-
-// ---------------------------------------------------------------
-// Tags
-// ---------------------------------------------------------------
-const tagsTile = new Tile({
-title: "Tags",
-defaultOpen: false,
-icon: ICON_TAG,
-accentColor: "var(--git-renamed)",
-highlightOpen: true,
-});
-tagsTile.setContent(createLoading("Carregando tags..."));
-wrapper.appendChild(tagsTile.element);
-const tagsHandle = mountTagsTile(tagsTile, repo);
-this.cleanups.push(tagsHandle.unsubscribe);
-/* TODO   */
-// Tags não recarrega sozinha depois de um commit (não existe
-// "tagging automático" aqui), mas registramos um reload defensivo
-// por segurança. Separado do onCommit lá em cima porque tagsHandle
-// só existe depois de commitHandle já ter sido montado (ordem de
-// montagem dos tiles) — não dá pra referenciar tagsHandle de dentro
-// daquele callback.
-this.cleanups.push(
-commitHandle.onCommit(() => {
-void tagsHandle.reload();
-}),
-);
-    
- // ---------------------------------------------------------------
-//   Remote (list/add/delete — sem push/pull ainda, ver RemoteTile.ts)
-//    ---------------------------------------------------------------
+    // ---------------------------------------------------------------
+    //   Remote (list/add/delete — sem push/pull ainda, ver RemoteTile.ts)
+    //    ---------------------------------------------------------------
     const remoteTile = new Tile({
       title: "Remote",
       defaultOpen: false,
       icon: ICON_REMOTE,
-      accentColor: "var(--git-ignored)",
+      accentColor: "var(--accent-color)",
       highlightOpen: true,
     });
     wrapper.appendChild(remoteTile.element);
     const remoteHandle = mountRemoteTile(remoteTile, repo);
     this.cleanups.push(remoteHandle.unsubscribe);
 
-  //  ---------------------------------------------------------------
-  //  Stashes
-  //  ---------------------------------------------------------------
-   
+    //  ---------------------------------------------------------------
+    //  Stashes
+    //  ---------------------------------------------------------------
     const stashesTile = new Tile({
       title: "Stashes",
       defaultOpen: false,
       icon: ICON_STASH,
-      accentColor: "var(--git-ignored)",
+      accentColor: "var(--accent-color)",
       highlightOpen: true,
     });
     wrapper.appendChild(stashesTile.element);
     const stashesHandle = mountStashesTile(stashesTile, repo);
     this.cleanups.push(stashesHandle.unsubscribe);
 
-   // ---------------------------------------------------------------
-   ///  Placeholders Nunca remover sempre deixar um — próximas sessões)
+    // ---------------------------------------------------------------
+    ///  Placeholders Nunca remover sempre deixar um — próximas sessões)
     // ---------------------------------------------------------------
     const placeholderTiles: TileOptions[] = [
-     
       {
         title: "Graphs",
         defaultOpen: false,
@@ -516,6 +511,7 @@ void tagsHandle.reload();
         accentColor: "var(--git-ignored)",
         highlightOpen: true,
       },
+      
     ];
 
     for (const options of placeholderTiles) {
@@ -524,7 +520,7 @@ void tagsHandle.reload();
       wrapper.appendChild(tile.element);
     }
 
-   // ---------------------------------------------------------------
+    // ---------------------------------------------------------------
     // Reload pós-commit — registrado aqui, DEPOIS que todos os handles
     // existem (changesHandle, commitsHandle, tagsHandle). Isso elimina a
     // duplicação de `commitHandle.onCommit()` que existia antes e o
@@ -547,22 +543,15 @@ void tagsHandle.reload();
     // );
 
     this.cleanups.push(
-  commitHandle.onCommit(() => {
-    void changesHandle.reload();
-    void commitsHandle.reload();
-    void tagsHandle.reload();
-    void lineHistoryHandle.reload(); // NOVO
-  }),
-);
+      commitHandle.onCommit(() => {
+        void changesHandle.reload();
+        void commitsHandle.reload();
+        void tagsHandle.reload();
+        void lineHistoryHandle.reload(); // NOVO
+      }),
+    );
 
-
-    
-
-
-    
     return wrapper;
-
-    
   }
 
   /**
