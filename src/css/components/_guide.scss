@@ -1,0 +1,103 @@
+// css/components/_guide.scss
+// Estilos do StartGuideTile. Usa só as variáveis de cor já existentes.
+
+.gl-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 4px;
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  &__progress {
+    font-size: 12px;
+    opacity: 0.8;
+  }
+
+  &__refresh {
+    width: 28px;
+    height: 28px;
+    padding: 4px;
+  }
+
+  &__item {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+
+  &__mark {
+    flex: 0 0 20px;
+    text-align: center;
+    font-weight: 700;
+    opacity: 0.6;
+
+    &.is-done {
+      color: var(--git-added);
+      opacity: 1;
+    }
+
+    &.is-unknown {
+      color: var(--git-modified);
+      opacity: 1;
+    }
+  }
+
+  &__body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__title {
+    font-weight: 600;
+  }
+
+  &__hint {
+    font-size: 12px;
+    opacity: 0.75;
+    margin-top: 2px;
+  }
+
+  &__note {
+    margin: -6px 0 0 30px;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  &__select {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  &__btn {
+    white-space: nowrap;
+  }
+
+  &__tips {
+    border-top: 1px solid var(--git-ignored);
+    padding-top: 8px;
+
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    ul {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+    }
+  }
+}

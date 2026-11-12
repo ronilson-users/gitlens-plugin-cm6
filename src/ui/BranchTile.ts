@@ -1,8 +1,5 @@
 // ui/BranchTile.ts
-/**
- * Todo
- *
- */
+
 import { GitRepo } from "../core/git/gitRepo";
 import { HeadWatcher } from "../core/watchers/HeadWatcher";
 import { Tile } from "./Tile";
@@ -15,19 +12,30 @@ import { notifyGitError } from "./notify";
 // inválido, storage removido no meio, permissão revogada etc.), a Promise
 // nunca resolve NEM rejeita — e sem isso aqui o label fica preso em
 // "Trocando para X..." pra sempre, sem erro nenhum aparecer.
-const CHECKOUT_TIMEOUT_MS = 20_000;
 
-function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+const CHECKOUT_TIMEOUT_MS = 100_000;
+
+function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  label: string,
+): Promise<T> {
   return Promise.race([
     promise,
     new Promise<T>((_, reject) =>
       setTimeout(
-        () => reject(new Error(`Tempo esgotado ao ${label} (${(ms / 1000).toFixed(0)}s). A operação pode ter ficado presa numa chamada de arquivo — tente novamente.`)),
+        () =>
+          reject(
+            new Error(
+              `Tempo esgotado ao ${label} (${(ms / 1000).toFixed(0)}s). A operação pode ter ficado presa numa chamada de arquivo — tente novamente.`,
+            ),
+          ),
         ms,
       ),
     ),
   ]);
 }
+
 
 /**
  * Estado compartilhado entre o mount e as funções que ele cria (checkout E
@@ -65,7 +73,13 @@ export function mountBranchTile(
   const checkoutState: CheckoutState = { busy: false };
 
   const render = () => {
-    void loadAndRender(tile, repo, headWatcher, checkoutState, () => renderToken);
+    void loadAndRender(
+      tile,
+      repo,
+      headWatcher,
+      checkoutState,
+      () => renderToken,
+    );
   };
 
   render();
@@ -122,7 +136,15 @@ async function loadAndRender(
 
   if (myToken !== getToken()) return; // resposta obsoleta
   tile.setContent(
-    renderTileBody(tile, repo, branches, current, headWatcher, checkoutState, getToken),
+    renderTileBody(
+      tile,
+      repo,
+      branches,
+      current,
+      headWatcher,
+      checkoutState,
+      getToken,
+    ),
   );
 }
 
@@ -157,7 +179,15 @@ function renderTileBody(
   }
 
   wrapper.appendChild(
-    renderList(tile, repo, branches, current, headWatcher, checkoutState, getToken),
+    renderList(
+      tile,
+      repo,
+      branches,
+      current,
+      headWatcher,
+      checkoutState,
+      getToken,
+    ),
   );
   return wrapper;
 }
@@ -193,6 +223,9 @@ function renderCreateForm(
   input.autocomplete = "off";
   input.spellcheck = false;
 
+  const actions = document.createElement("div");
+  actions.className = "gl-branch-create__actions";
+
   const confirmBtn = document.createElement("button");
   confirmBtn.type = "submit";
   confirmBtn.className = "gl-btn gl-btn--primary";
@@ -203,7 +236,8 @@ function renderCreateForm(
   cancelBtn.className = "gl-btn gl-btn--secondary";
   cancelBtn.textContent = "Cancel";
 
-  form.append(input, confirmBtn, cancelBtn);
+  actions.append(confirmBtn, cancelBtn);
+  form.append(input, actions);
   wrapper.append(toggleBtn, form);
 
   const showForm = () => {

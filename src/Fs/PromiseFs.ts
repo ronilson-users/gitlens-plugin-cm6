@@ -47,6 +47,7 @@ const FS_CALL_TIMEOUT_MS = 15_000;
  * sozinha em vez de travar o app inteiro, e loga com precisão qual
  * uri + método nunca respondeu — informação que não tínhamos antes.
  */
+
 function fileSystem(uri: string) {
   const target = rawFileSystem(uri);
   return new Proxy(target, {
@@ -150,7 +151,7 @@ function convertAcodeToGitStat(acodeStat: FileSystem.AcodeStat): FileSystem.Stat
 
   return {
     type: acodeStat.isDirectory ? 'dir' : 'file',
-    mode: 0o666, // Default mode
+    mode: 0o666, // Default mode 0o777
     size: acodeStat.size,
     ino: 0, // Acode stat doesn't provide inode
     mtimeMs: modifiedMs,
