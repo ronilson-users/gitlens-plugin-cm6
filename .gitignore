@@ -30,3 +30,7 @@ build/
 plugin.zip
 .vscode-test
 *.tsbuildinfo
+setup-commitizen.sh
+github-sync.sh
+.gitkeep
+.TESTE/

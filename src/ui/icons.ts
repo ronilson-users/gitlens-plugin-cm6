@@ -4,6 +4,12 @@ const svg = (path: string) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" ` +
   `stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
 
+// Guia de início (livro aberto) — precisa ficar DEPOIS do helper svg.
+export const ICON_START_GUIDE = svg(`
+  <path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/>
+  <path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/>
+`);
+
 // ============================================================================
 // GIT & REPOSITÓRIO
 // ============================================================================
@@ -67,6 +73,7 @@ export const ICON_PULL_REQUEST = svg(`
   <path d="M13 6h3a2 2 0 0 1 2 2v7"/>
   <line x1="6" y1="9" x2="6" y2="21"/>
 `);
+
 
 // ============================================================================
 // AÇÕES & ALTERAÇÕES
@@ -263,7 +270,10 @@ export type IconName =
   | "commit-node"
   | "commit-merge"
   | "focus"
-  | "file-history"; // Novos
+  | "file-history" // Novos
+  | "start-guide"; // Novos
+
+
 
 export const ICONS: Record<IconName, string> = {
   branch: ICON_BRANCH,
@@ -295,6 +305,7 @@ export const ICONS: Record<IconName, string> = {
   "commit-merge": ICON_COMMIT_MERGE,
   focus: ICON_FOCUS,
   "file-history": ICON_FILE_HISTORY,
+  "start-guide": ICON_START_GUIDE,
 };
 
 export const getIcon = (name: IconName): string | undefined => ICONS[name];

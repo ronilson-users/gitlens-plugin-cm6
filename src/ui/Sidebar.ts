@@ -17,19 +17,20 @@ import { mountTagsTile } from "./TagsTile";
 import { mountRemoteTile } from "./RemoteTile";
 import { mountStashesTile } from "./StashesTile";
 
-// LineHistoryTile
+
 import { mountLineHistoryTile } from "./LineHistoryTile";
 
-import { mountStartGuideTile, ICON_START_GUIDE } from "./StartGuideTile";
+import { mountStartGuideTile } from "./StartGuideTile";
 
 import {
+  ICON_START_GUIDE,
   ICON_BRANCH,
+  ICON_EDIT,
   ICON_COMMIT,
   ICON_HISTORY,
   ICON_AUTHOR,
   ICON_TAG,
   ICON_STASH,
-  ICON_EDIT,
   ICON_CHECK_SQUARE,
   ICON_FOLDER,
   ICON_WARNING,
@@ -39,6 +40,7 @@ import {
   ICON_COMMIT_GRAPH,
   ICON_COMMIT_NODE,
   ICON_COMMIT_MERGE,
+  // os proximos
 } from "./icons";
 
 import { notifyError } from "./notify";
@@ -49,6 +51,7 @@ export class Sidebar {
   private unsubscribeRepo: () => void;
   private headWatcher: HeadWatcher | null = null;
   private activeFileWatcher: ActiveFileWatcher | null = null;
+ 
   /**
    * Guardado aqui (não só dentro do array de unsubscribers) pra que
    * refreshHeadNow() também possa forçar um reload de Changes/Staged
@@ -274,7 +277,7 @@ export class Sidebar {
     const guideTile = new Tile({
       title: "Start Guide",
       defaultOpen: false,
-      icon: ICON_BRANCH,
+      icon: ICON_START_GUIDE,
       accentColor: "var(--accent-color)",
       highlightOpen: true,
     });
@@ -305,7 +308,7 @@ export class Sidebar {
       title: "Changes",
       defaultOpen: false,
       icon: ICON_EDIT,
-      accentColor: "var(--git-modified)",
+      accentColor: "var(--accent-color)",
       highlightOpen: true,
     });
     changesTile.setContent(createLoading("Carregando mudanças..."));
@@ -315,7 +318,7 @@ export class Sidebar {
       title: "Staged Files",
       defaultOpen: false,
       icon: ICON_CHECK_SQUARE,
-      accentColor: "var(--git-added)",
+      accentColor: "var(--accent-color)",
       highlightOpen: true,
     });
     stagedTile.setContent(createLoading("Carregando staged..."));
@@ -511,7 +514,6 @@ export class Sidebar {
         accentColor: "var(--git-ignored)",
         highlightOpen: true,
       },
-      
     ];
 
     for (const options of placeholderTiles) {

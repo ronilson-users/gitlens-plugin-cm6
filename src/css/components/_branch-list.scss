@@ -1,13 +1,5 @@
 @use "../abstracts/mixins" as *;
 
-/* ============================================================
-   BRANCH TILE
-   FIX: removidos `.gl-message` / `.gl-message--error` daqui — já
-   existem em _message.scss e, importados depois, sobrescreviam
-   margin, font-size e cor do componente. Também saiu o `*` com
-   box-sizing (agora no _reset, escopado).
-   ============================================================ */
-
 .gl-branch-tile {
   display: flex;
   flex-direction: column;
@@ -17,8 +9,6 @@
   box-sizing: border-box;
   padding: 8px 0 4px; /* respiro entre o header "Branch" e o conteúdo */
 }
-
-/* ---------- Form de criar branch ---------- */
 
 .gl-branch-create {
   display: flex;
@@ -56,14 +46,11 @@
   margin: 0;
 }
 
-/* Botões do form lado a lado (50% / 50%) */
 .gl-branch-create__form .gl-btn {
   width: auto;
   flex: 1 1 0;
   min-width: 0;
 }
-
-/* ---------- Lista de branches ---------- */
 
 .gl-branch-list {
   list-style: none;
@@ -143,8 +130,6 @@
   flex-shrink: 0;
   letter-spacing: 0.02em;
 }
-
-/* ---------- Erro ---------- */
 
 .gl-branch-error {
   display: flex;

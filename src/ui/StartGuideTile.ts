@@ -1,20 +1,38 @@
+
 // ui/StartGuideTile.ts
 //
-// "Start Guide": checklist de boas práticas pra um repositório recém
-// criado (.gitignore, .gitattributes, README, autor, remoto) + dicas
-// curtas. Cada item mostra se já está feito e, quando dá, oferece um
-// botão pra criar.
+// Guia de início: checklist de boas práticas para um repositório recém-criado
+// (.gitignore, .gitattributes, readme, autor, remoto) + dicas curtas.
+// Cada item mostra se já está feito e, quando possível, oferece um botão
+// para criá-lo.
 //
 // REGRAS DE SEGURANÇA / PERFORMANCE (aprendidas no Line History):
-//   - NUNCA sobrescreve arquivo existente. Se não deu pra verificar se o
-//     arquivo existe (erro que não é ENOENT), o item vira "não consegui
-//     verificar" e fica sem botão.
-//   - NÃO faz polling. As verificações (poucas IPCs via SAF) rodam só
-//     quando o tile fica VISÍVEL pela primeira vez e quando o usuário
+//   - NUNCA sobrescrever um arquivo existente. Se não der para verificar se
+//     o arquivo existe (erro diferente de ENOENT), o item vira
+//     "não consegui verificar" e fica sem botão.
+//   - SEM polling. As verificações (algumas chamadas IPC via SAF) rodam
+//     só quando o tile fica VISÍVEL pela primeira vez e quando o usuário
 //     toca em atualizar.
-//   - Pré-requisito: o `_stat` do PromiseFs não deve engolir timeout como
+//   - Pré-condição: o `_stat` do PromiseFs não pode engolir timeouts como
 //     "não existe" — senão uma falha de leitura poderia oferecer criar um
 //     arquivo que já existe.
+//
+// HOW TO ADD A NEW CHECKLIST ITEM:
+//   1. Add a field to `GuideState` (Check = boolean | null).
+//   2. Add a `safeCheck("<label>", () => ...)` call in `runChecks`.
+//   3. Add an `item({...})` call in `render`.
+//   4. If it should be creatable, call `createIfMissing(...)` inside
+//      the action's `runAction`. Never write without the existence
+//      check.
+//
+// HOW TO ADD A GITIGNORE TEMPLATE:
+//   Add an entry to `GITIGNORE_TEMPLATES`. Keep `COMMON_IGNORE` at the
+//   tail of each template so secrets/logs/editor files are always
+//   covered.
+//
+// HOW TO ADD A TIP:
+//   Append to `TIPS`. Keep it short (one sentence of title + one of
+//   body). Tips are informational only — no side effects.
 
 import { Tile } from "./Tile";
 import { GitRepo } from "../core/git/gitRepo";
@@ -22,9 +40,6 @@ import { createLoading } from "./Loading";
 import { notifyError } from "./notify";
 import { ICON_REFRESH } from "./icons";
 
-/** Ícone próprio (livro aberto) — evita mexer em icons.ts. */
-export const ICON_START_GUIDE =
-  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/></svg>';
 
 // ---------------------------------------------------------------------
 // Templates
@@ -80,6 +95,7 @@ ${COMMON_IGNORE}`,
     label: "Plugin Acode",
     content: `# Dependências
 node_modules/
+dist
 
 # plugin.zip é gerado pelo pack — não versione.
 # dist/ fica versionado de propósito: o Acode carrega o plugin dele.
@@ -128,11 +144,16 @@ const GITATTRIBUTES = `# Normaliza fim de linha (Termux, Windows e plugin)
 `;
 
 function readmeTemplate(repoDir: string): string {
-  const name = repoDir.split("/").filter(Boolean).pop() ?? "projeto";
+  // [ALT] Aceita separador "/" e "\", remove sufixo ".git" de repo bare
+  // e sanitiza caracteres que quebrariam o Markdown do título.
+  const raw = repoDir.split(/[\\/]/).filter(Boolean).pop() ?? "projeto";
+  const stripped = raw.replace(/\.git$/, "") || "projeto";
+  const name = stripped.replace(/[`#*_[\]<>]/g, "") || "projeto";
   return `# ${name}\n\nDescrição curta do projeto.\n\n## Como rodar\n\n\n## Como contribuir\n\n`;
 }
 
-const TIPS: { title: string; text: string }[] = [
+// [ALT] ReadonlyArray: deixa claro que ninguém deve mutar em runtime.
+const TIPS: ReadonlyArray<{ title: string; text: string }> = [
   {
     title: "Commits pequenos e frequentes",
     text: "Um commit por ideia. Mensagem curta no imperativo, de preferência com prefixo: feat:, fix:, docs:, chore:.",
@@ -174,28 +195,56 @@ const TIPS: { title: string; text: string }[] = [
 /** true/false quando deu pra saber; null quando a checagem falhou. */
 type Check = boolean | null;
 
+// [ALT] Anexa o path ao erro real para facilitar debug no console.
 async function fileExists(path: string): Promise<boolean> {
   try {
     await window.fs.promises.stat(path);
     return true;
   } catch (err) {
-    if ((err as { code?: string })?.code === "ENOENT") return false;
-    throw err; // erro real (timeout, SAF…): quem chama decide
+    const code = (err as { code?: string })?.code;
+    if (code === "ENOENT") return false;
+    // Erro real (timeout, SAF, permissão). Não mascara como "não existe".
+    const base = err instanceof Error ? err : new Error(String(err));
+    throw Object.assign(base, { path });
   }
 }
 
-async function safeCheck(fn: () => Promise<boolean>): Promise<Check> {
+// [ALT] Recebe `label` para o log dizer QUAL check falhou.
+async function safeCheck(
+  label: string,
+  fn: () => Promise<boolean>,
+): Promise<Check> {
   try {
     return await fn();
   } catch (err) {
-    console.warn("[StartGuide] verificação falhou:", err);
+    console.warn(`[StartGuide] verificação falhou (${label}):`, err);
     return null;
   }
 }
 
-/** Cria o arquivo só se ele realmente não existir. */
+/**
+ * Cria o arquivo se ele não existir.
+ *
+ * [ALT] Usa `flag: "wx"` (exclusive create) quando disponível: fecha a
+ * janela TOCTOU entre o `stat` e o `writeFile`. Se a API não aceitar a
+ * flag, cai no `stat` prévio como antes (risco residual mínimo, aceitável
+ * em uso local).
+ */
 async function createIfMissing(path: string, content: string): Promise<void> {
-  if (await fileExists(path)) return; // nunca sobrescreve
+  try {
+    await window.fs.promises.writeFile(path, content, {
+      flag: "wx",
+    } as unknown as Parameters<typeof window.fs.promises.writeFile>[2]);
+    return;
+  } catch (err) {
+    const code = (err as { code?: string })?.code;
+    if (code === "EEXIST") return; // já existe: nada a fazer
+    // Se a flag `wx` não for suportada pela ponte (ex.: SAF antigo),
+    // cai no caminho defensivo abaixo em vez de propagar o erro.
+    if (code !== "EINVAL" && code !== "ENOTSUP") throw err;
+  }
+  // Fallback: checa e escreve (mantém a garantia de nunca sobrescrever).
+  if (await fileExists(path)) return;
   await window.fs.promises.writeFile(path, content);
 }
 
@@ -211,11 +260,21 @@ async function runChecks(repo: GitRepo): Promise<GuideState> {
   const base = repo.dir;
   // Sequencial de propósito: a ponte SAF é serial, então paralelizar só
   // empilha chamadas.
-  const gitignore = await safeCheck(() => fileExists(`${base}/.gitignore`));
-  const gitattributes = await safeCheck(() => fileExists(`${base}/.gitattributes`));
-  const readme = await safeCheck(() => fileExists(`${base}/README.md`));
-  const author = await safeCheck(async () => (await repo.getAuthor()) !== null);
-  const remote = await safeCheck(async () => (await repo.listRemotes()).length > 0);
+  const gitignore = await safeCheck(".gitignore", () =>
+    fileExists(`${base}/.gitignore`),
+  );
+  const gitattributes = await safeCheck(".gitattributes", () =>
+    fileExists(`${base}/.gitattributes`),
+  );
+  const readme = await safeCheck("readme.md", () =>
+    fileExists(`${base}/readme.md`),
+  );
+  const author = await safeCheck("author", async () => {
+    return (await repo.getAuthor()) !== null;
+  });
+  const remote = await safeCheck("remote", async () => {
+    return (await repo.listRemotes()).length > 0;
+  });
   return { gitignore, gitattributes, readme, author, remote };
 }
 
@@ -238,8 +297,14 @@ export function mountStartGuideTile(
   tile.setContent(root);
 
   let disposed = false;
+  // Carrega só na primeira vez que o tile fica visível; depois disso, só
+  // via botão de atualizar. Nunca faz polling.
   let loadedOnce = false;
+  // Evita corrida entre reloads: se o usuário tocar em atualizar duas
+  // vezes, só o último render pode tocar no DOM.
   let renderToken = 0;
+  // Guardado fora do render: se ficasse dentro, cada reload voltaria
+  // para o primeiro template e o usuário perderia a escolha.
   let selectedTemplate = GITIGNORE_TEMPLATES[0].id;
 
   // --- helpers de DOM --------------------------------------------------
@@ -263,6 +328,10 @@ export function mountStartGuideTile(
     const el = document.createElement("div");
     el.className = "gl-guide__item";
 
+    // Três estados visuais:
+    //   ✓ (is-done)    → verificado e existe
+    //   ? (is-unknown) → não deu pra verificar (erro != ENOENT)
+    //   ○              → verificado e NÃO existe
     const mark = document.createElement("span");
     mark.className = "gl-guide__mark";
     if (opts.state === true) {
@@ -305,7 +374,10 @@ export function mountStartGuideTile(
     return el;
   }
 
-  async function runAction(label: string, fn: () => Promise<void>): Promise<void> {
+  async function runAction(
+    label: string,
+    fn: () => Promise<void>,
+  ): Promise<void> {
     try {
       await fn();
       options.onFilesChanged?.();
@@ -313,6 +385,8 @@ export function mountStartGuideTile(
       const message = err instanceof Error ? err.message : String(err);
       notifyError(`${label}: ${message}`);
     } finally {
+      // Recarrega mesmo em erro: o estado real do disco pode ter mudado
+      // (ex.: outro tile criou o arquivo) e queremos refletir isso.
       if (!disposed) void reload();
     }
   }
@@ -324,7 +398,10 @@ export function mountStartGuideTile(
 
     const checks = Object.values(state);
     const pending = checks.filter((c) => c === false).length;
-    tile.setBadge(pending > 0 ? String(pending) : null);
+    const unknown = checks.filter((c) => c === null).length;
+    // `?` no badge sinaliza "tem coisa pra verificar de novo" mesmo
+    // quando não há nenhum item comprovadamente pendente.
+    tile.setBadge(pending > 0 ? String(pending) : unknown > 0 ? "?" : null);
 
     // Cabeçalho com progresso + atualizar
     const header = document.createElement("div");
@@ -345,6 +422,7 @@ export function mountStartGuideTile(
     // .gitignore (com escolha de template)
     const select = document.createElement("select");
     select.className = "gl-guide__select";
+    select.setAttribute("aria-label", "Modelo de .gitignore");
     for (const t of GITIGNORE_TEMPLATES) {
       const opt = document.createElement("option");
       opt.value = t.id;
@@ -366,7 +444,9 @@ export function mountStartGuideTile(
           select,
           button("Criar .gitignore", () =>
             void runAction("Erro ao criar .gitignore", async () => {
-              const tpl = GITIGNORE_TEMPLATES.find((t) => t.id === selectedTemplate)!;
+              const tpl = GITIGNORE_TEMPLATES.find(
+                (t) => t.id === selectedTemplate,
+              )!;
               await createIfMissing(`${repo.dir}/.gitignore`, tpl.content);
             }),
           ),
@@ -389,21 +469,26 @@ export function mountStartGuideTile(
         ],
       }),
     );
-    const attrNote = document.createElement("div");
-    attrNote.className = "gl-guide__hint gl-guide__note";
-    attrNote.textContent = "O .gitattributes vale para o git do Termux; o plugin o ignora.";
-    if (state.gitattributes === false) root.appendChild(attrNote);
+    // Nota só aparece quando o item está pendente: evita ruído visual
+    // quando o arquivo já existe.
+    if (state.gitattributes === false) {
+      const attrNote = document.createElement("div");
+      attrNote.className = "gl-guide__hint gl-guide__note";
+      attrNote.textContent =
+        "O .gitattributes vale para o git do Termux; o plugin o ignora.";
+      root.appendChild(attrNote);
+    }
 
     root.appendChild(
       item({
         state: state.readme,
-        title: "README.md",
+        title: "readme.md",
         doneHint: "Existe.",
         todoHint: "Explica o que o projeto faz e como rodar.",
         actions: [
-          button("Criar README.md", () =>
-            void runAction("Erro ao criar README.md", () =>
-              createIfMissing(`${repo.dir}/README.md`, readmeTemplate(repo.dir)),
+          button("Criar readme.md", () =>
+            void runAction("Erro ao criar readme.md", () =>
+              createIfMissing(`${repo.dir}/readme.md`, readmeTemplate(repo.dir)),
             ),
           ),
         ],
@@ -472,10 +557,13 @@ export function mountStartGuideTile(
         void reload();
       }
     });
+    // Observa `root` (não os filhos): innerHTML não invalida o observer.
     observer.observe(root);
   }
 
   return {
+    // Chamado pelo host quando o tile é desmontado. Depois disso, nenhum
+    // render ou IPC deve tocar no DOM.
     unsubscribe: () => {
       disposed = true;
       renderToken++;
