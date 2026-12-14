@@ -12,6 +12,16 @@ import { registerPaletteCommand } from "./utils/paletteCommand";
 import { notifyGitError } from "./ui/notify"; // ajuste o path se necessário
 
 import "./css/main.scss";
+import { BlameController } from "./ui/BlameGutter";
+import { RepoWatcher } from "./core/watchers/RepoWatcher";
+
+
+
+
+
+
+
+
 
 // -----------------------------------------------------------------
 // Tipagem mínima da API `commands` do Acode (Utilities > Commands).
@@ -80,6 +90,9 @@ class GitlensPlugin {
   private sidebar: Sidebar | null = null;
   private visibilityObserver: IntersectionObserver | null = null;
   private gitlensPage: GitlensPage | null = null;
+  /** Watcher próprio: o blame funciona sem a aba da sidebar ter sido aberta. */
+  private blameRepoWatcher: RepoWatcher | null = null;
+  private blame = new BlameController({ getRepo: () => this.getBlameRepo() });
 
   private sidebarApps: Acode.SidebarApps | null = null;
 
@@ -107,6 +120,10 @@ class GitlensPlugin {
 
     this.addSidebarApp();
     this.registerCommands();
+
+    // Blame: watcher próprio de repo + liga sozinho ao carregar o plugin.
+    this.blameRepoWatcher = new RepoWatcher();
+    this.blame.start();
   }
 
   // ==========================================================
@@ -124,7 +141,17 @@ class GitlensPlugin {
         this.gitlensPage?.open();
         return true;
       },
-    });
+    }); 
+    // em registerCommands():
+commands.addCommand({ name: "gitlens.toggleBlame", description: "GitLens: Toggle Blame",
+  bindKey: { win: "Ctrl-Alt-B" }, exec: () => { const on = this.blame.toggle(); window.toast?.(on ? "Blame ativado" : "Blame desativado", 1500); return true; } });
+commands.addCommand({ name: "gitlens.blameNext", description: "GitLens: Next Blame Block",
+  bindKey: { win: "Ctrl-Alt-J" }, exec: () => { this.blame.jumpBlock(1); return true; } });
+commands.addCommand({ name: "gitlens.blameDiagnose", description: "GitLens: Blame Diagnose",
+  exec: () => { window.toast?.(this.blame.diagnose(), 6000); return true; } });
+commands.addCommand({ name: "gitlens.blamePrev", description: "GitLens: Previous Blame Block",
+  bindKey: { win: "Ctrl-Alt-K" }, exec: () => { this.blame.jumpBlock(-1); return true; } });
+
 
     // Trocar branch via Palette (Ctrl+Shift+P do próprio Acode — sem bindKey)
     this.cleanupCheckoutCommand = registerPaletteCommand({
@@ -157,6 +184,17 @@ class GitlensPlugin {
    * Ponto único de acesso ao repo ativo.
    * Não depende só de this.sidebar (ele só existe depois que a aba abre).
    */
+  /**
+   * Repo para o blame: usa o da sidebar se ela já foi aberta; senão cai no
+   * RepoWatcher próprio (que também grava Path_ProjectRoot para o SAF).
+   */
+  private getBlameRepo(): { dir: string } | null {
+    const repo = this.getActiveRepo();
+    if (repo) return repo;
+    const state = this.blameRepoWatcher?.get();
+    return state?.status === "ready" ? { dir: state.dir } : null;
+  }
+
   private getActiveRepo(): /* GitRepo */ any | null {
     return this.sidebar?.getActiveRepo?.() ?? null;
     // Ideal: resolver pelo workspace/folder, independente da UI
@@ -186,7 +224,11 @@ class GitlensPlugin {
         });
 
         body.innerHTML = "";
-        this.sidebar = new Sidebar(body);
+        // Commit feito pelo plugin: atualiza o blame do editor na hora
+        // (sem isso ele só notaria o HEAD novo no próximo poll, ~3 s).
+        this.sidebar = new Sidebar(body, {
+          onCommit: () => this.blame.refresh(),
+        });
 
         container.appendChild(body);
 
@@ -268,6 +310,21 @@ class GitlensPlugin {
 
     const commands = acode.require("commands") as Commands;
     commands.removeCommand(GITLENS_OPEN_PAGE_COMMAND);
+    for (const name of [
+      "gitlens.toggleBlame",
+      "gitlens.blameNext",
+      "gitlens.blamePrev",
+      "gitlens.blameDiagnose",
+    ]) {
+      try {
+        commands.removeCommand(name);
+      } catch {
+        /* já removido */
+      }
+    }
+    this.blame.stop();
+    this.blameRepoWatcher?.destroy();
+    this.blameRepoWatcher = null;
 
     this.cleanupCheckoutCommand?.();
     this.cleanupCheckoutCommand = null;

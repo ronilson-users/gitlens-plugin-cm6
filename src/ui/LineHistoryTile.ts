@@ -27,7 +27,7 @@
 // com InvalidFilepathError.
 
 import { Tile } from "./Tile";
-import { GitRepo, type BlameOutcome } from "../core/gitRepo";
+import { GitRepo, type BlameOutcome } from "../core/git/gitRepo";
 import { ActiveFileWatcher } from "../core/watchers/ActiveFileWatcher";
 import { createLoading } from "./Loading";
 import { renderCommitItem, renderCommitEmpty } from "./commitItem";
@@ -218,6 +218,12 @@ export function mountLineHistoryTile(
     }, BLAME_DEBOUNCE_MS);
   }
 
+
+   /**
+    * TODO Claude deve olhar
+    *
+    */
+   
   // -------------------------------------------------------------
   // Blame + render
   // -------------------------------------------------------------

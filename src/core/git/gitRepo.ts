@@ -1,47 +1,3 @@
-// core/git/gitRepo.ts
-//
-// Equivalente vanilla do useGitCore(dir) do projeto React antigo.
-// Não sabe nada sobre tela — só envolve o isomorphic-git pro
-// repositório em `dir`, usando window.fs/window.pfs que o
-// setupGitEnv() já registra.
-//
-// Depende de: git.init, git.currentBranch, git.listBranches,
-// git.checkout, git.branch, git.statusMatrix, git.add, git.remove,
-// git.commit, git.log, git.push, git.pull — todas existem de fato
-// na API do isomorphic-git.
-//
-// ─────────────────────────────────────────────────────────────────
-// MAPA DO ARQUIVO
-// ─────────────────────────────────────────────────────────────────
-// Setup / status geral
-//   initRepository, createInitialCommit, isRepo, currentBranch,
-//   readHeadRaw, listBranches, checkoutBranch, createBranch,
-//   status, statusOne, add, addAll, unstage, remove, discardChanges
-//
-// Commits / histórico
-//   commit, log, lastCommitFor, getCommit
-//
-// Blame (line-level authorship)
-//   blameLine, clearBlameCache (+ readBlobAt/currentHeadOid privados)
-//
-// Tags
-//   listTags, createTag, deleteTag
-//
-// Remoto (push / pull)
-//   push, pull
-//
-// Config (user.name / user.email)
-//   getAuthor, setAuthor
-//
-// Branches (delete)
-//   deleteBranch
-//
-// Remotes (local-only: list/add/delete)
-//   listRemotes, addRemote, deleteRemote
-//
-// Stash
-//   listStashes, stashShowFiles, stashPush, stashApply, stashPop, stashDrop
-// ─────────────────────────────────────────────────────────────────
 
 import * as git from "isomorphic-git";
 import http from "isomorphic-git/http/web";
@@ -353,6 +309,11 @@ export class GitRepo {
    * SAF do Android (window.fs), que é IPC por arquivo e pode ser bem mais
    * lento que um git nativo. Sem esse feedback a UI parece travada em
    * branches com muitos arquivos divergentes.
+   *
+   * O checkout fica restrito aos arquivos que diferem entre o HEAD e a
+   * branch. Sem `filepaths`, o isomorphic-git percorre o workdir inteiro,
+   * inclusive node_modules — milhares de IPCs, até estourar o timeout.
+   * Os conflitos com mudanças locais continuam sendo detectados.
    */
   async checkoutBranch(
     branchName: string,
@@ -362,12 +323,49 @@ export class GitRepo {
       total?: number;
     }) => void,
   ): Promise<void> {
-    await git.checkout({
-      fs: this.fs,
-      dir: this.dir,
-      ref: branchName,
-      onProgress,
-    });
+    const base = { fs: this.fs, dir: this.dir, ref: branchName, onProgress };
+
+    let changes: ChangedFile[];
+    try {
+      changes = await this.diffTrees(branchName, "HEAD");
+    } catch (err) {
+      // Sem como comparar (ex.: branch que só existe no remoto, ou repo
+      // sem commit): cai no checkout completo.
+      if ((err as { code?: string }).code !== "NotFoundError") throw err;
+      await git.checkout(base);
+      return;
+    }
+
+    // Branches com o mesmo conteúdo: basta mover o HEAD.
+    const filepaths = changes.map((f) => f.path);
+    await git.checkout(
+      filepaths.length > 0 ? { ...base, filepaths } : { ...base, noCheckout: true },
+    );
+    await this.removeEmptyDirs(
+      changes.filter((f) => f.status === "deleted").map((f) => f.path),
+    );
+  }
+
+  /**
+   * Com `filepaths`, o isomorphic-git apaga os arquivos mas pode deixar as
+   * pastas vazias. Sobe a partir de cada arquivo apagado e remove só o que
+   * estiver realmente vazio.
+   */
+  private async removeEmptyDirs(deleted: string[]): Promise<void> {
+    for (const path of deleted) {
+      const parts = path.split("/").slice(0, -1);
+      while (parts.length > 0) {
+        const dirPath = `${this.dir}/${parts.join("/")}`;
+        try {
+          const entries = await this.fs.promises.readdir(dirPath);
+          if (entries.length > 0) break;
+          await this.fs.promises.rmdir(dirPath);
+        } catch {
+          // Já removida (ou ilegível): a troca de branch não falha por isso.
+        }
+        parts.pop();
+      }
+    }
   }
 
   /**
@@ -605,8 +603,7 @@ export class GitRepo {
 
   /**
    * Arquivos alterados por um commit, comparando com o primeiro pai (no
-   * commit inicial, tudo conta como adicionado). Subárvores com o mesmo
-   * OID não são abertas, pra poupar leituras via SAF.
+   * commit inicial, tudo conta como adicionado).
    */
   async changedFiles(oid: string): Promise<ChangedFile[]> {
     const { commit } = await git.readCommit({
@@ -614,9 +611,17 @@ export class GitRepo {
       dir: this.dir,
       oid,
     });
-    const parent = commit.parent[0];
-    const trees = [git.TREE({ ref: oid })];
-    if (parent) trees.push(git.TREE({ ref: parent }));
+    return this.diffTrees(oid, commit.parent[0]);
+  }
+
+  /**
+   * Arquivos que diferem entre dois refs/OIDs, do ponto de vista de
+   * `newRef`. Só lê o .git; subárvores com o mesmo OID não são abertas,
+   * pra poupar leituras via SAF.
+   */
+  private async diffTrees(newRef: string, oldRef?: string): Promise<ChangedFile[]> {
+    const trees = [git.TREE({ ref: newRef })];
+    if (oldRef) trees.push(git.TREE({ ref: oldRef }));
 
     const files: ChangedFile[] = [];
     await git.walk({

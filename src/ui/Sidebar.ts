@@ -18,6 +18,7 @@ import { mountRemoteTile } from "./RemoteTile";
 import { mountStashesTile } from "./StashesTile";
 
 
+
 import { mountLineHistoryTile } from "./LineHistoryTile";
 
 import { mountStartGuideTile } from "./StartGuideTile";
@@ -47,6 +48,8 @@ import { notifyError } from "./notify";
 
 export class Sidebar {
   private container: HTMLElement;
+  /** Avisa quem está fora da UI (ex.: blame do editor) que um commit foi criado. */
+  private onCommitHook?: () => void;
   private repoWatcher: RepoWatcher;
   private unsubscribeRepo: () => void;
   private headWatcher: HeadWatcher | null = null;
@@ -94,6 +97,7 @@ export class Sidebar {
    * dos tiles (branch atual, lista de changes) pode ter mudado enquanto
    * estava fora, e o custo de remontar é baixo.
    */
+  
   private renderedReadyDir: string | null = null;
 
   private statusBarHandle: StatusBarHandle | null = null;
@@ -106,8 +110,9 @@ export class Sidebar {
    */
   private activeRepo: GitRepo | null = null;
 
-  constructor(container: HTMLElement) {
+  constructor(container: HTMLElement, options: { onCommit?: () => void } = {}) {
     this.container = container;
+    this.onCommitHook = options.onCommit;
     this.repoWatcher = new RepoWatcher();
     this.unsubscribeRepo = this.repoWatcher.subscribe((state) =>
       this.render(state),
@@ -550,6 +555,7 @@ export class Sidebar {
         void commitsHandle.reload();
         void tagsHandle.reload();
         void lineHistoryHandle.reload(); // NOVO
+        this.onCommitHook?.();
       }),
     );
 

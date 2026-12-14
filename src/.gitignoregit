@@ -1,0 +1,1 @@
+dist/ rm --cached dist/main.js

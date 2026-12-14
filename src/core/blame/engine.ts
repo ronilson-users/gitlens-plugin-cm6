@@ -9,7 +9,7 @@ import type {
   CommitInfo,
 } from "./types";
 
-const 
+
 
 const decoder = new TextDecoder("utf-8");
 
