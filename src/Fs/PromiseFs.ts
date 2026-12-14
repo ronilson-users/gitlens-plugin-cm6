@@ -999,71 +999,50 @@ export class PromiseFs implements FileSystem.FsClientPromise {
 
     debugLog(`[PromiseFs._stat] path="${path}" uri="${uri}"`);
     const fsObj = fileSystem(uri);
-    let exists: boolean;
+    // Caminho rápido: stat() direto. Cada chamada é um IPC caro no SAF, e a
+    // maioria dos caminhos sondados pelo statusMatrix existe.
+    let statError: unknown;
+    try {
+      const stat = await fsObj.stat();
+      const found = stat as FileSystem.AcodeStat & { exists?: boolean };
+      if (found.exists !== false && (found.isFile || found.isDirectory)) {
+        return { ...found, exists: true };
+      }
+    } catch (err) {
+      // Timeout NÃO é "não existe" — relança, senão o status sai errado.
+      if (isTimeoutError(err)) throw err;
+      statError = err;
+    }
+
+    // Só aqui vale um segundo IPC: confirmar se o caminho existe mesmo.
+    // O exists() nativo (SAF/Termux) às vezes LANÇA em vez de devolver false;
+    // qualquer falha que não seja timeout conta como "não existe", pra quem
+    // chama lançar o nosso ENOENT, que o isomorphic-git sabe interpretar.
+    let exists = false;
     try {
       exists = await fsObj.exists();
-      debugLog(`[PromiseFs._stat] exists()="${exists}" para uri="${uri}"`);
     } catch (err) {
-      
-      // IMPORTANTE: o exists() NATIVO do Acode (SAF/Termux) frequentemente
-      // LANÇA em vez de resolver `false` pra um path que simplesmente não
-      // existe (comum em providers Android pra caminhos opcionais como
-      // .gitignore, .git/packed-refs, ou qualquer arquivo que o
-      // statusMatrix esteja sondando). Esse erro nativo não tem
-      // `.code === 'ENOENT'` — se deixado subir cru, o isomorphic-git não
-      // reconhece como "não existe", loga
-      // `Unhandled error in "FileSystem.exists()" function` e derruba a
-      // operação inteira (é a causa de "[ChangesTile] falha ao carregar
-      // status" / "[BranchTile] ... NotFoundError").
-      // Tratar QUALQUER falha do exists() nativo como "não existe" é a
-      // semântica seguro aqui: stat()/readFile() acima já checam
-      // `.exists` no resultado e lançam o NOSSO ENOENT (com `.code`
-      // correto) quando for o caso — é isso que o isomorphic-git sabe
-      // interpretar.
-      // EXCEÇÃO: timeout NÃO é "não existe" — relança. Antes, uma IPC
-      // presa virava ENOENT e o statusMatrix concluía que o arquivo
-      // sumiu (ou que o .git/index estava vazio), dando status errado
-      // sem nenhum erro visível.
       if (isTimeoutError(err)) throw err;
-      debugWarn(`[PromiseFs._stat] fsObj.exists() falhou (tratando como inexistente) para uri="${uri}":`, err);
-      return {
-        name: pathUtil.basename(path),
-        url: uri,
-        isFile: false,
-        isDirectory: false,
-        isLink: false,
-        size: 0,
-        modifiedDate: 0,
-        canRead: false,
-        canWrite: false,
-        exists: false,
-      };
+      debugWarn(`[PromiseFs._stat] exists() falhou (tratando como inexistente) para uri="${uri}":`, err);
     }
-    if (!exists) {
-      // Item não existe — retorna um stat "vazio" com exists: false, no
-      // formato que o resto do código (unlink, mkdir, stat, lstat) espera.
-      return {
-        name: pathUtil.basename(path),
-        url: uri,
-        isFile: false,
-        isDirectory: false,
-        isLink: false,
-        size: 0,
-        modifiedDate: 0,
-        canRead: false,
-        canWrite: false,
-        exists: false,
-      };
+    if (exists) {
+      // Existe, mas o stat() falhou: é um erro de verdade.
+      if (statError) throw statError;
+      return { ...(await fsObj.stat()), exists: true };
     }
-    let stat: FileSystem.AcodeStat;
-    try {
-      stat = await fsObj.stat();
-      debugLog(`[PromiseFs._stat] stat() ok para uri="${uri}":`, stat);
-    } catch (err) {
-   //   console.error(`[PromiseFs._stat] fsObj.stat() falhou para uri="${uri}":`, err);
-      throw err;
-    }
-    return { ...stat, exists: true };
+
+    return {
+      name: pathUtil.basename(path),
+      url: uri,
+      isFile: false,
+      isDirectory: false,
+      isLink: false,
+      size: 0,
+      modifiedDate: 0,
+      canRead: false,
+      canWrite: false,
+      exists: false,
+    };
   }
 
   async stat(path: string, options?: undefined): Promise<FileSystem.Stats> {

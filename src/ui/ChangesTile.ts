@@ -311,6 +311,14 @@ export function mountChangesTiles(
   // terminar, em vez de rodar em paralelo.
   let inFlight = false;
   let pending = false;
+  let hasList = false; // já existe uma lista na tela pra manter
+
+  // Esmaece a lista antiga enquanto o status novo não chega.
+  const setRefreshing = (on: boolean): void => {
+    for (const s of [sections.unstaged, sections.staged]) {
+      s.wrapper.style.opacity = on ? "0.5" : "";
+    }
+  };
 
   const reload = async (): Promise<void> => {
     if (inFlight) {
@@ -320,19 +328,25 @@ export function mountChangesTiles(
     inFlight = true;
     const myToken = ++renderToken;
 
-    changesTile.setContent(createLoading("Loading Changes..."));
-    stagedTile.setContent(createLoading("Loading Staged..."));
+    if (hasList) {
+      setRefreshing(true);
+    } else {
+      changesTile.setContent(createLoading("Loading Changes..."));
+      stagedTile.setContent(createLoading("Loading Staged..."));
+    }
 
     try {
       const rows = await repo.status();
       // Descarta se outro reload() começou OU se o tile foi desmontado.
       if (myToken !== renderToken) return;
       renderFull(rows);
+      hasList = true;
     } catch (err) {
       // Erro de reload obsoleto: ignora. Sem isso, o timeout de 15s
       // do fileSystem() polui o console com erro do repo antigo.
       if (myToken !== renderToken) return;
       console.error("[ChangesTile] falha ao carregar status:", err);
+      hasList = false;
       const retry = () => void reload();
       changesTile.setContent(renderError(err, retry));
       stagedTile.setContent(renderError(err, retry));
@@ -341,6 +355,7 @@ export function mountChangesTiles(
       stagedStore.set([]);
     } finally {
       inFlight = false;
+      setRefreshing(false);
       if (pending) {
         pending = false;
         void reload();
