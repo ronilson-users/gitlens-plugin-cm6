@@ -6,6 +6,9 @@
 //
 // Referência: https://docs.acode.app/docs/editor-components/page
 
+import type { GitRepo } from "../core/git/gitRepo";
+import { createCommitGraphView } from "./CommitGraph/commitGraphView";
+
 // -----------------------------------------------------------------
 // Tipagem mínima da API `page`/`actionStack` do Acode. Se o projeto já
 // tiver essas interfaces em globals.d.ts, remova as duplicatas daqui
@@ -57,7 +60,9 @@ export interface GitlensPage {
  * montada uma única vez; `open()` apenas a exibe (e empilha o botão
  * "voltar" do Android via actionStack), `close()` a esconde.
  */
-export function createGitlensPage(): GitlensPage {
+export function createGitlensPage(
+	getRepo: () => GitRepo | null,
+): GitlensPage {
 	const pageFactory = acode.require("page") as AcodePageFactory;
 	const actionStack = acode.require("actionStack") as ActionStack;
 
@@ -68,18 +73,17 @@ export function createGitlensPage(): GitlensPage {
 
 	const acodePage = pageFactory("GitLens", { lead: backButton });
 
-	const body = tag("div", { className: "gitlens-page__body" });
-	body.innerHTML = `
-		<p>Página do GitLens.</p>
-		<p>Use este espaço para log completo, detalhes de commit, diff em tela cheia, etc.</p>
-	`;
+	const body = tag("div", { className: "gitlens-page__body scroll" });
+	body.style.cssText = "height:100%;overflow-y:auto;";
 	acodePage.appendBody(body);
+	const graph = createCommitGraphView(body);
 
 	function open(): void {
 		// Garante que o botão "voltar" do Android feche a página em
 		// vez de sair do Acode (ver doc da Page component).
 		actionStack.push({ id: ACTION_STACK_ID, action: close });
 		app.append(acodePage as unknown as Node);
+		void graph.load(getRepo());
 	}
 
 	function close(): void {

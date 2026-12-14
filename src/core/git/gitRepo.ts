@@ -65,6 +65,8 @@ export interface CommitInfo {
   oid: string;
   message: string;
   author: GitAuthor & { timestamp: number };
+  /** OIDs dos pais (2+ em merges) — usado pelo commit graph. */
+  parent?: string[];
 }
 
 export interface AuthCredentials {
@@ -556,6 +558,7 @@ export class GitRepo {
         email: c.commit.author.email,
         timestamp: c.commit.author.timestamp,
       },
+      parent: c.commit.parent,
     }));
   }
 

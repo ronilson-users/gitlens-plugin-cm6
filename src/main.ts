@@ -113,7 +113,7 @@ class GitlensPlugin {
   // Page — página nativa do Acode.
   // ==========================================================
   private registerCommands(): void {
-    this.gitlensPage = createGitlensPage();
+    this.gitlensPage = createGitlensPage(() => this.getActiveRepo());
 
     const commands = acode.require("commands") as Commands;
     commands.addCommand({
