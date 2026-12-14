@@ -18,11 +18,12 @@
   "devDependencies": {
     "@types/diff": "^7.0.2",
     "commitizen": "^4.3.2",
+    "cz-customizable": "^7.5.4",
+    "diff": "^8.0.3",
     "esbuild": "^0.27.2",
     "esbuild-sass-plugin": "^3.7.0",
     "jsdom": "^30.0.1",
     "jszip": "^3.10.1",
-     "diff": "^8.0.3",
     "typescript": "^5.9.3",
     "vitest": "^5.0.0"
   },
