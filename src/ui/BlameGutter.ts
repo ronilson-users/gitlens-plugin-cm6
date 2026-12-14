@@ -219,7 +219,9 @@ export class BlameController {
     if (!this.enabled) return;
     const view: CMView | undefined = editorManager?.editor;
     const repo = this.getRepo();
-    if (!view || !repo) {
+    // Em abas que não são de código (terminal, páginas), editorManager.editor
+    // pode não ser uma EditorView: sem `dom`, getComputedStyle() lança.
+    if (!(view?.dom instanceof Element) || !repo) {
       this.detach();
       return;
     }

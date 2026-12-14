@@ -48,6 +48,9 @@ export function computeRepoRelativePath(
   file: ActiveFileInfo,
   repoDir: string,
 ): string | null {
+  // Arquivo novo, ainda não salvo (untitled.txt), não tem URI.
+  if (!file.uri) return null;
+
   let absolutePath: string;
   try {
     absolutePath = pathUtil.uriToPath(file.uri);
