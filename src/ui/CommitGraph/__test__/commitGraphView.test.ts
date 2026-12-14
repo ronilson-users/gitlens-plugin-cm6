@@ -16,6 +16,11 @@ const f = c("f", 3, "a");
 const repo: GraphSource = {
   listBranches: async () => ["main", "feature"],
   log: async (options) => (options?.ref === "feature" ? [f, a] : [b, a]),
+  changedFiles: async () => [{ path: "src/x.ts", status: "modified" }],
+  fileVersions: async () => ({
+    before: new TextEncoder().encode("antigo\n"),
+    after: new TextEncoder().encode("novo\n"),
+  }),
 };
 
 describe("commitGraphView", () => {
@@ -32,5 +37,31 @@ describe("commitGraphView", () => {
     await createCommitGraphView(container).load(repo);
     expect(container.querySelectorAll("svg")).toHaveLength(3);
     expect(container.textContent).toContain("commit f");
+  });
+
+  it("abre e fecha os detalhes ao tocar no commit", async () => {
+    const container = document.createElement("div");
+    await createCommitGraphView(container).load(repo);
+    const line = container.querySelector("svg")!.parentElement!;
+
+    line.click();
+    await Promise.resolve();
+    expect(container.textContent).toContain("src/x.ts");
+
+    line.click();
+    expect(container.textContent).not.toContain("src/x.ts");
+  });
+
+  it("mostra o diff ao tocar no arquivo", async () => {
+    const container = document.createElement("div");
+    await createCommitGraphView(container).load(repo);
+    container.querySelector("svg")!.parentElement!.click();
+    await Promise.resolve();
+
+    const name = [...container.querySelectorAll("span")].find((s) => s.textContent === "src/x.ts")!;
+    name.parentElement!.click();
+    await Promise.resolve();
+    expect(container.textContent).toContain("- antigo");
+    expect(container.textContent).toContain("+ novo");
   });
 });

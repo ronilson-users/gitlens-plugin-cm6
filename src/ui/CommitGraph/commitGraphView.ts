@@ -3,10 +3,11 @@
 // Tela do commit graph: junta o log() de todas as branches locais,
 // calcula o layout (graphLayout.ts) e desenha uma linha por commit.
 
-import type { CommitInfo, GitRepo } from "../../core/git/gitRepo";
+import type { ChangedFile, CommitInfo, GitRepo } from "../../core/git/gitRepo";
+import { collapseContext, diffLines } from "./diff";
 import { layoutGraph, sortCommits, type GraphRow } from "./graphLayout";
 
-export type GraphSource = Pick<GitRepo, "listBranches" | "log">;
+export type GraphSource = Pick<GitRepo, "listBranches" | "log" | "changedFiles" | "fileVersions">;
 
 const PAGE_SIZE = 50;
 const ROW_H = 44;
@@ -51,6 +52,8 @@ function drawGraph(row: GraphRow<CommitInfo>, width: number): SVGSVGElement {
   svg.setAttribute("width", String(width * LANE_W));
   svg.setAttribute("height", String(ROW_H));
   svg.style.flexShrink = "0";
+  // As pontas passam 1px da linha, pra não aparecer emenda entre commits.
+  svg.style.overflow = "visible";
 
   const x = (lane: number) => lane * LANE_W + LANE_W / 2;
   const mid = ROW_H / 2;
@@ -63,6 +66,7 @@ function drawGraph(row: GraphRow<CommitInfo>, width: number): SVGSVGElement {
     path.setAttribute("stroke", colorOf(s.color));
     path.setAttribute("stroke-width", "2");
     path.setAttribute("fill", "none");
+    path.setAttribute("stroke-linecap", "square");
     svg.appendChild(path);
   }
 
@@ -102,6 +106,150 @@ function renderRow(row: GraphRow<CommitInfo>, width: number, refs: string[]): HT
   return line;
 }
 
+const STATUS = {
+  added: ["A", "#3ccb7f"],
+  modified: ["M", "#e2b93d"],
+  deleted: ["D", "#f06c8a"],
+} as const;
+
+const FILES_SHOWN = 20;
+const MAX_DIFF_BYTES = 200_000;
+const MAX_DIFF_LINES = 500;
+const DIFF_STYLE = {
+  "+": "background:rgba(60,203,127,0.18);",
+  "-": "background:rgba(240,108,138,0.18);",
+  " ": "",
+  gap: "opacity:0.5;text-align:center;",
+};
+
+async function renderDiff(repo: GraphSource, oid: string, path: string, box: HTMLElement): Promise<void> {
+  box.textContent = "Carregando diff...";
+  try {
+    const { before, after } = await repo.fileVersions(oid, path);
+    const blobs = [before, after].filter((b) => b !== null);
+
+    if (blobs.some((b) => b.length > MAX_DIFF_BYTES)) {
+      box.textContent = "Arquivo grande demais para mostrar o diff.";
+      return;
+    }
+    if (blobs.some((b) => b.includes(0))) {
+      box.textContent = "Arquivo binário.";
+      return;
+    }
+
+    const decode = (b: Uint8Array | null) => (b ? new TextDecoder().decode(b) : "");
+    const lines = diffLines(decode(before), decode(after));
+    if (!lines) {
+      box.textContent = "Mudança grande demais para mostrar o diff.";
+      return;
+    }
+    if (!lines.some((l) => l.type !== " ")) {
+      box.textContent = "Sem mudanças no texto.";
+      return;
+    }
+
+    const shown = collapseContext(lines);
+    box.replaceChildren();
+    for (const line of shown.slice(0, MAX_DIFF_LINES)) {
+      const prefix = line.type === "gap" ? "" : `${line.type} `;
+      box.appendChild(el("div", DIFF_STYLE[line.type], prefix + line.text));
+    }
+    if (shown.length > MAX_DIFF_LINES) {
+      box.appendChild(el("div", "opacity:0.6;", `Diff cortado em ${MAX_DIFF_LINES} linhas.`));
+    }
+  } catch (err) {
+    console.error("[CommitGraph] falha no diff:", err);
+    box.textContent = "Não foi possível carregar o diff.";
+  }
+}
+
+/** Um arquivo da lista; tocar no nome abre e fecha o diff. */
+function renderFile(repo: GraphSource, oid: string, file: ChangedFile): HTMLElement {
+  const [letter, color] = STATUS[file.status];
+  const wrapper = el("div", "");
+  const name = el("div", "display:flex;gap:6px;padding:5px 0;");
+  name.append(el("b", `color:${color};`, letter), el("span", "min-width:0;", file.path));
+  wrapper.appendChild(name);
+
+  let diff: HTMLElement | null = null;
+  name.addEventListener("click", () => {
+    if (diff) {
+      diff.remove();
+      diff = null;
+      return;
+    }
+    diff = el(
+      "div",
+      "font-family:monospace;font-size:11px;white-space:pre-wrap;border:1px solid rgba(128,128,128,0.4);border-radius:4px;padding:4px;",
+    );
+    wrapper.appendChild(diff);
+    void renderDiff(repo, oid, file.path, diff);
+  });
+  return wrapper;
+}
+
+/** Painel aberto abaixo do commit, mantendo as linhas do graph à esquerda. */
+function renderDetails(
+  row: GraphRow<CommitInfo>,
+  width: number,
+  repo: GraphSource,
+  titleTruncated: boolean,
+): HTMLElement {
+  const { commit } = row;
+  const panel = el("div", "display:flex;gap:6px;padding:0 8px;");
+
+  const rails = el("div", `position:relative;flex-shrink:0;width:${width * LANE_W}px;`);
+  for (const s of row.segments) {
+    if (s.half !== "bottom") continue;
+    const left = s.to * LANE_W + LANE_W / 2 - 1;
+    rails.appendChild(
+      el("span", `position:absolute;top:0;bottom:0;width:2px;left:${left}px;background:${colorOf(s.color)};`),
+    );
+  }
+
+  const box = el("div", "flex:1;min-width:0;font-size:12px;padding:4px 0 12px;overflow-wrap:anywhere;user-select:text;");
+  const date = new Date(commit.author.timestamp * 1000).toLocaleString();
+  // Só repete o título se ele apareceu cortado na linha.
+  const full = commit.message.trim();
+  const rest = full.split("\n").slice(1).join("\n").trim();
+  const message = titleTruncated ? full : rest;
+  if (message) box.appendChild(el("div", "white-space:pre-wrap;font-size:13px;margin-bottom:8px;", message));
+  box.append(
+    el("div", "opacity:0.6;", `${commit.author.name} <${commit.author.email}>`),
+    el("div", "opacity:0.6;", date),
+    el("div", "opacity:0.6;", commit.oid),
+  );
+
+  const files = el("div", "margin-top:8px;", "Carregando arquivos...");
+  box.appendChild(files);
+  repo.changedFiles(commit.oid).then(
+    (list) => {
+      const merge = (commit.parent?.length ?? 0) > 1 ? " (em relação ao 1º pai)" : "";
+      files.replaceChildren(el("div", "font-weight:bold;", `${list.length} arquivo(s) alterado(s)${merge}`));
+      for (const file of list.slice(0, FILES_SHOWN)) {
+        files.appendChild(renderFile(repo, commit.oid, file));
+      }
+      if (list.length > FILES_SHOWN) {
+        const all = el("button", "display:block;margin:8px 0;padding:6px 12px;", `Ver todos (${list.length})`);
+        all.addEventListener("click", () => {
+          all.remove();
+          for (const file of list.slice(FILES_SHOWN)) {
+            files.appendChild(renderFile(repo, commit.oid, file));
+          }
+        });
+        files.appendChild(all);
+      }
+    },
+    (err) => {
+      console.error("[CommitGraph] falha ao listar arquivos:", err);
+      files.textContent = "Não foi possível listar os arquivos.";
+    },
+  );
+
+  panel.append(rails, box);
+  return panel;
+}
+
 export function createCommitGraphView(container: HTMLElement) {
   let token = 0;
 
@@ -128,7 +276,23 @@ export function createCommitGraphView(container: HTMLElement) {
       const width = Math.max(...rows.map((r) => r.width));
       const list = document.createDocumentFragment();
       for (const row of rows) {
-        list.appendChild(renderRow(row, width, refs.get(row.commit.oid) ?? []));
+        const item = el("div", "");
+        const line = renderRow(row, width, refs.get(row.commit.oid) ?? []);
+        let details: HTMLElement | null = null;
+        line.addEventListener("click", () => {
+          if (details) {
+            details.remove();
+            details = null;
+          } else {
+            // O último span do título é a mensagem (antes vêm as branches).
+            const title = line.lastElementChild?.firstElementChild?.lastElementChild;
+            const truncated = !!title && title.scrollWidth > title.clientWidth;
+            details = renderDetails(row, width, repo, truncated);
+            item.appendChild(details);
+          }
+        });
+        item.appendChild(line);
+        list.appendChild(item);
       }
 
       if (hasMore) {

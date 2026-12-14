@@ -67,7 +67,7 @@ export function createGitlensPage(
 	const actionStack = acode.require("actionStack") as ActionStack;
 
 	const backButton = tag("span", {
-		className: "icon back",
+		className: "icon arrow_back",
 		onclick: () => close(),
 	});
 

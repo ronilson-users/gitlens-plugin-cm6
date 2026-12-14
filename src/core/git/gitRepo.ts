@@ -153,6 +153,11 @@ function classifyStatusRow(
  */
 export type BlameOutcome = CommitInfo | "uncommitted" | null;
 
+export interface ChangedFile {
+  path: string;
+  status: "added" | "modified" | "deleted";
+}
+
 export interface CommitDetails extends CommitInfo {
   parent: string[];
   tree: string;
@@ -596,6 +601,72 @@ export class GitRepo {
       console.error(`[GitRepo] getCommit("${oid}") failed:`, err);
       return null;
     }
+  }
+
+  /**
+   * Arquivos alterados por um commit, comparando com o primeiro pai (no
+   * commit inicial, tudo conta como adicionado). Subárvores com o mesmo
+   * OID não são abertas, pra poupar leituras via SAF.
+   */
+  async changedFiles(oid: string): Promise<ChangedFile[]> {
+    const { commit } = await git.readCommit({
+      fs: this.fs,
+      dir: this.dir,
+      oid,
+    });
+    const parent = commit.parent[0];
+    const trees = [git.TREE({ ref: oid })];
+    if (parent) trees.push(git.TREE({ ref: parent }));
+
+    const files: ChangedFile[] = [];
+    await git.walk({
+      fs: this.fs,
+      dir: this.dir,
+      trees,
+      map: async (path, [after, before]) => {
+        const [newOid, oldOid] = await Promise.all([after?.oid(), before?.oid()]);
+        if (newOid === oldOid) return null; // igual: não desce
+
+        const [newType, oldType] = await Promise.all([after?.type(), before?.type()]);
+        const isNew = newType === "blob";
+        const isOld = oldType === "blob";
+        if (path !== "." && (isNew || isOld)) {
+          files.push({
+            path,
+            status: !isOld ? "added" : !isNew ? "deleted" : "modified",
+          });
+        }
+        return true;
+      },
+    });
+
+    return files.sort((a, b) => a.path.localeCompare(b.path));
+  }
+
+  /**
+   * Conteúdo de um arquivo antes (primeiro pai) e depois de um commit.
+   * null = o arquivo não existe daquele lado.
+   */
+  async fileVersions(
+    oid: string,
+    filepath: string,
+  ): Promise<{ before: Uint8Array | null; after: Uint8Array | null }> {
+    const { commit } = await git.readCommit({
+      fs: this.fs,
+      dir: this.dir,
+      oid,
+    });
+    const read = async (ref: string | undefined) => {
+      if (!ref) return null;
+      try {
+        return await this.readBlobAt(ref, filepath);
+      } catch (err) {
+        if ((err as { code?: string }).code === "NotFoundError") return null;
+        throw err;
+      }
+    };
+
+    return { before: await read(commit.parent[0]), after: await read(oid) };
   }
 
   // ==========================================================
