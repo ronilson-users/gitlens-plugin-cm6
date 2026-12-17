@@ -9,7 +9,7 @@
 // Sem dependência de @codemirror: usa só a `view` entregue por
 // editorManager.editor (state.doc, lineBlockAt, coordsAtPos, dispatch) e
 // elementos DOM sobrepostos. Assim não duplica o CM6 no bundle e, como o
-// LineHistoryTile, sobrevive à recriação da EditorView (o polling detecta a
+// os outros tiles do plugin, sobrevive à recriação da EditorView (o polling detecta a
 // view nova e reanexa).
 
 import * as git from "isomorphic-git";
@@ -35,40 +35,29 @@ export interface BlameRepoLike {
   dir: string;
 }
 
+export interface BlameAppearance {
+  /** left = borda esquerda da margem; inner = entre a margem e o código; off = sem mensagembarras */
+  gutter: "left" | "inner" | "off";
+  /** texto autor • tempo • mensagem no fim da linha do cursor */
+  inline: boolean;
+}
+
 export interface BlameControllerOptions {
   getRepo: () => BlameRepoLike | null;
   ignoreWhitespace?: boolean;
+  /** lido a cada render: permite mudar a aparência sem recriar o controller */
+  getAppearance?: () => BlameAppearance;
 }
 
 const POLL_MS = 250;
 const BLAME_DEBOUNCE_MS = 350;
 const HEAD_CHECK_EVERY = 12; // ticks do polling (~3 s)
-const STYLE_ID = "gl-blame-style";
-
-const CSS = `
-.gl-blame-gutter{position:absolute;top:0;bottom:0;width:10px;overflow:hidden;pointer-events:none;z-index:5}
-.gl-blame-bar{position:absolute;left:0;width:10px;pointer-events:auto;touch-action:manipulation}
-.gl-blame-bar::before{content:"";position:absolute;left:1px;top:1px;bottom:1px;width:4px;border-radius:3px;background:var(--gl-c);opacity:.8}
-.gl-blame-bar.is-active::before{opacity:1;width:5px;box-shadow:0 0 6px var(--gl-c)}
-.gl-blame-pill{position:absolute;display:none;z-index:6;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:12px/1.3 sans-serif;opacity:.5;padding:0 4px}
-.gl-blame-sheet{position:absolute;left:8px;right:8px;bottom:8px;z-index:20;padding:12px 14px;border-radius:12px;background:var(--popup-background-color,#252526);color:var(--popup-text-color,#eee);box-shadow:0 4px 18px rgba(0,0,0,.45);font:13px/1.45 sans-serif}
-.gl-blame-sheet h4{margin:0 0 2px;font-size:14px}
-.gl-blame-sheet p{margin:2px 0;opacity:.85;white-space:pre-wrap;word-break:break-word;max-height:30vh;overflow:auto}
-.gl-blame-sheet .gl-row{display:flex;gap:8px;margin-top:10px}
-.gl-blame-sheet button{flex:1;padding:8px;border:0;border-radius:8px;background:rgba(127,127,127,.25);color:inherit;font:inherit}
-`;
-
-function injectStyle(): void {
-  if (document.getElementById(STYLE_ID)) return;
-  const el = document.createElement("style");
-  el.id = STYLE_ID;
-  el.textContent = CSS;
-  document.head.appendChild(el);
-}
+// Estilos: src/css/components/_blame.scss (carregado via main.scss).
 
 export class BlameController {
   private getRepo: () => BlameRepoLike | null;
   private ignoreWhitespace: boolean;
+  private getAppearance: () => BlameAppearance;
 
   private enabled = false;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -109,6 +98,8 @@ export class BlameController {
   constructor(options: BlameControllerOptions) {
     this.getRepo = options.getRepo;
     this.ignoreWhitespace = !!options.ignoreWhitespace;
+    this.getAppearance =
+      options.getAppearance ?? (() => ({ gutter: "left", inline: true }));
   }
 
   get isEnabled(): boolean {
@@ -118,7 +109,6 @@ export class BlameController {
   start(): void {
     if (this.enabled) return;
     this.enabled = true;
-    injectStyle();
     this.timer = setInterval(() => this.tick(), POLL_MS);
     this.tick();
   }
@@ -153,6 +143,11 @@ export class BlameController {
   refresh(): void {
     this.lastDoc = null; // o próximo tick agenda o blame
     this.lastError = "";
+  }
+
+  /** Redesenha com a aparência atual (chamado quando uma setting muda). */
+  redraw(): void {
+    this.scheduleRender();
   }
 
   /** Pula o cursor para o próximo (1) ou anterior (-1) bloco de commit. */
@@ -340,6 +335,15 @@ export class BlameController {
     this.detach();
     this.view = view;
     const host = view.dom as HTMLElement;
+
+
+
+
+
+
+
+    
+    
     if (getComputedStyle(host).position === "static") {
       host.style.position = "relative";
     }
@@ -392,6 +396,8 @@ export class BlameController {
     const doc = view.state.doc;
     gutter.replaceChildren();
     pill.style.display = "none";
+    const ap = this.getAppearance();
+    const drawBars = ap.gutter !== "off";
     // Texto mudou e o novo blame ainda não chegou: não desenha (evita barras deslocadas).
     if (!res || doc.lines !== res.lines.length) return;
 
@@ -400,7 +406,15 @@ export class BlameController {
     const guttersEl = (view.dom as HTMLElement).querySelector(
       ".cm-gutters",
     ) as HTMLElement | null;
-    gutter.style.left = Math.max(0, (guttersEl?.offsetWidth ?? 0) - 6) + "px";
+    // "left": no começo da margem, antes dos números (nada tocável ali).
+    // "inner": logo depois da margem, no respiro antes do código.
+    // Em nenhum caso fica sobre as setas de dobrar escopo.
+    // Posição VISUAL do gutter (que é sticky): offsetLeft embute o scrollLeft
+    // e empurrava as barras para o meio da tela ao rolar na horizontal.
+    const gRect = guttersEl?.getBoundingClientRect();
+    const gx = gRect ? gRect.left - hostRect.left : 0;
+    const gw = gRect ? gRect.width : 0;
+    gutter.style.left = (ap.gutter === "inner" ? gx + gw + 2 : gx) + "px";
 
     const first = doc.lineAt(view.viewport.from).number - 1;
     const last = doc.lineAt(view.viewport.to).number - 1;
@@ -408,8 +422,9 @@ export class BlameController {
     const cur = blockAt(res.blocks, cursorLine0);
 
     const frag = document.createDocumentFragment();
-    let i = blockIndexAt(res.blocks, first);
-    if (i < 0) i = 0;
+    let i = drawBars
+      ? Math.max(0, blockIndexAt(res.blocks, first))
+      : res.blocks.length;
     for (; i < res.blocks.length; i++) {
       const b = res.blocks[i];
       if (b.start > last) break;
@@ -432,7 +447,7 @@ export class BlameController {
     gutter.appendChild(frag);
 
     // Blame inline no fim da linha do cursor
-    if (!cur) return;
+    if (!cur || !ap.inline) return;
     const commit = cur.oid ? res.commits[cur.oid] : null;
     pill.textContent = commit
       ? `${commit.authorName} • ${relativeTime(commit.timestamp)} • ${commit.summary}`
@@ -441,7 +456,7 @@ export class BlameController {
     const coords = view.coordsAtPos(line.to);
     if (!coords) return;
     const left = coords.right - hostRect.left + 24;
-    const maxW = hostRect.width - left - 8;
+    const maxW = hostRect.width - left - 28; // folga p/ as abas laterais de outros plugins
     if (maxW < 60) return;
     pill.style.left = left + "px";
     pill.style.top = coords.top - hostRect.top + "px";
@@ -470,7 +485,7 @@ export class BlameController {
     const body = document.createElement("p");
 
     if (commit) {
-      title.textContent = commit.summary || "(sem mensagem)";
+      title.textContent = commit.summary || "(no message)";
       meta.textContent = `${commit.authorName} • ${commit.shortOid} • ${relativeTime(
         commit.timestamp,
       )} (${new Date(commit.timestamp * 1000).toLocaleString("pt-BR")})`;
@@ -478,7 +493,7 @@ export class BlameController {
       body.textContent = rest;
       body.hidden = !rest;
     } else {
-      title.textContent = "Linhas ainda não commitadas";
+      title.textContent = "Lines not yet committed";
       meta.textContent = `Linhas ${block.start + 1}–${block.end}`;
       body.hidden = true;
     }
@@ -486,7 +501,7 @@ export class BlameController {
 
     if (res.truncated) {
       const note = document.createElement("p");
-      note.textContent = "Histórico limitado: a idade pode ser maior que a mostrada.";
+      note.textContent = "Limited history: the age may be greater than what is shown.";
       sheet.appendChild(note);
     }
 
@@ -500,15 +515,15 @@ export class BlameController {
       return b;
     };
     row.append(
-      mk("‹ Anterior", () => {
+      mk("‹ Next", () => {
         this.closeSheet();
         this.jumpBlock(-1);
       }),
-      mk("Próximo ›", () => {
+      mk("Previous ›", () => {
         this.closeSheet();
         this.jumpBlock(1);
       }),
-      mk("Fechar", () => this.closeSheet()),
+      mk("Close", () => this.closeSheet()),
     );
     sheet.appendChild(row);
 

@@ -41,13 +41,13 @@ export function registerPaletteCommand(opts: PaletteCommandOptions): () => void 
       try {
         items = await Promise.resolve(opts.getItems());
       } catch (err) {
-        console.error(`[${opts.name}] falha ao carregar itens:`, err);
-        window.toast?.("Erro ao carregar lista", 2500);
+        console.error(`[${opts.name}] failed to load items:`, err);
+        window.toast?.("Error loading list", 2500);
         return;
       }
 
       if (items.length === 0) {
-        window.toast?.(opts.placeholder ?? "Nenhum item encontrado", 2500);
+        window.toast?.(opts.placeholder ?? "No items found", 2500);
         return;
       }
 
@@ -56,7 +56,7 @@ export function registerPaletteCommand(opts: PaletteCommandOptions): () => void 
         (value) => {
           void opts.onSelect(value);
         },
-        opts.placeholder ?? "Selecione...",
+        opts.placeholder ?? "Select...",
       );
     })();
 

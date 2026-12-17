@@ -1,0 +1,114 @@
+// components/_blame.scss
+//
+// Blame no editor (src/ui/BlameGutter.ts): barras de commit na margem,
+// pill inline no fim da linha do cursor e card de detalhes ao tocar.
+//
+// A cor de cada barra vem do JS via custom property (--gl-c), calculada
+// pela idade do commit (core/blame/format.ts).
+
+// ---------------------------------------------------------------
+// Barras na margem
+// ---------------------------------------------------------------
+
+.gl-blame-gutter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 12px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 201;
+}
+
+.gl-blame-bar {
+  position: absolute;
+  left: 0;
+  width: 12px;
+  pointer-events: auto;
+  touch-action: manipulation;
+
+  &::before {
+    content: "";
+    position: absolute;
+    left: 1px;
+    top: 1px;
+    bottom: 1px;
+    width: 4px;
+    border-radius: 3px;
+    background: var(--gl-c);
+    opacity: 0.8;
+  }
+
+  // barras do commit sob o cursor
+  &.is-active::before {
+    opacity: 1;
+    width: 5px;
+    box-shadow: 0 0 6px var(--gl-c);
+  }
+}
+
+// ---------------------------------------------------------------
+// Pill inline (autor • tempo • mensagem)
+// ---------------------------------------------------------------
+
+.gl-blame-pill {
+  position: absolute;
+  display: none;
+  z-index: 6;
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  // interpolação: mantém "12px/1.3" como CSS puro (sem divisão do Sass)
+  font: #{12px}/#{1.3} sans-serif;
+  opacity: 0.5;
+  padding: 0 4px;
+}
+
+// ---------------------------------------------------------------
+// Card de detalhes (toque na barra)
+// ---------------------------------------------------------------
+
+.gl-blame-sheet {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 20;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--popup-background-color, #252526);
+  color: var(--popup-text-color, #eee);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  font: #{13px}/#{1.45} sans-serif;
+
+  h4 {
+    margin: 0 0 2px;
+    font-size: 14px;
+  }
+
+  p {
+    margin: 2px 0;
+    opacity: 0.85;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 30vh;
+    overflow: auto;
+  }
+
+  .gl-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  button {
+    flex: 1;
+    padding: 8px;
+    border: 0;
+    border-radius: 8px;
+    background: rgba(127, 127, 127, 0.25);
+    color: inherit;
+    font: inherit;
+  }
+}

@@ -12,6 +12,10 @@ import { Store } from "../core/state/Store";
 import { notifySuccess, notifyGitError, notifyWarning } from "./notify";
 import { ICON_COMMIT } from "./icons";
 
+
+
+
+
 export interface CommitTileHandle {
   unsubscribe: () => void;
   /**
@@ -35,7 +39,7 @@ export function mountCommitTile(
 
   const textarea = document.createElement("textarea");
   textarea.className = "gl-commit-message";
-  textarea.placeholder = "Mensagem do commit...";
+  textarea.placeholder = "Menssage do commit...";
   textarea.rows = 3;
   textarea.setAttribute("aria-label", "Mensagem do commit");
 

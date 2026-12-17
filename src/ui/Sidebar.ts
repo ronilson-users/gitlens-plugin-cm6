@@ -1,5 +1,4 @@
 // ui/Sidebar.ts
-
 import { RepoWatcher, RepoState } from "../core/watchers/RepoWatcher";
 import { HeadWatcher } from "../core/watchers/HeadWatcher";
 import { ActiveFileWatcher } from "../core/watchers/ActiveFileWatcher";
@@ -16,11 +15,6 @@ import { mountFileHistoryTile } from "./FileHistoryTile";
 import { mountTagsTile } from "./TagsTile";
 import { mountRemoteTile } from "./RemoteTile";
 import { mountStashesTile } from "./StashesTile";
-
-
-
-import { mountLineHistoryTile } from "./LineHistoryTile";
-
 import { mountStartGuideTile } from "./StartGuideTile";
 
 import {
@@ -37,9 +31,6 @@ import {
   ICON_WARNING,
   ICON_REMOTE,
   ICON_FILE_HISTORY,
-  ICON_LINE_HISTORY,
-  ICON_COMMIT_GRAPH,
-  ICON_COMMIT_NODE,
   ICON_COMMIT_MERGE,
   // os proximos
 } from "./icons";
@@ -48,6 +39,7 @@ import { notifyError } from "./notify";
 
 export class Sidebar {
   private container: HTMLElement;
+  
   /** Avisa quem está fora da UI (ex.: blame do editor) que um commit foi criado. */
   private onCommitHook?: () => void;
   private repoWatcher: RepoWatcher;
@@ -82,6 +74,7 @@ export class Sidebar {
    * deles passar a registrar listener global amanhã, o Sidebar não
    * precisa saber.
    */
+  
   private cleanups: (() => void)[] = [];
 
   private isVisible = false;
@@ -148,35 +141,35 @@ export class Sidebar {
 
     switch (state.status) {
       case "loading":
-        this.contentEl.appendChild(createLoading("Verificando repositório..."));
-        this.statusBarHandle.setStatus("Verificando repositório...", "info");
+        this.contentEl.appendChild(createLoading("Checking repository..."));
+        this.statusBarHandle.setStatus("Checking repository...", "info");
         break;
 
       case "no-folder":
         this.contentEl.appendChild(
           this.renderMessage(
-            "Nenhum diretório aberto. Abra um projeto.",
+            "No directory open. Open a project.",
             "info",
             ICON_FOLDER,
           ),
         );
-        this.statusBarHandle.setStatus("Sem pasta aberta", "info");
+        this.statusBarHandle.setStatus("No folder open", "info");
         break;
 
       case "multiple-folders":
         this.contentEl.appendChild(
           this.renderMessage(
-            "Vários diretórios abertos. Selecione apenas um.",
+            "Multiple directories open. Select only one.",
             "warning",
             ICON_WARNING,
           ),
         );
-        this.statusBarHandle.setStatus("Várias pastas abertas", "warning");
+        this.statusBarHandle.setStatus("Multiple folders open", "warning");
         break;
 
       case "not-a-repo":
         this.contentEl.appendChild(this.renderNotARepo(state.dir));
-        this.statusBarHandle.setStatus("Não é um repositório Git", "warning");
+        this.statusBarHandle.setStatus("Not a Git repository", "warning");
         break;
 
       case "ready":
@@ -216,7 +209,7 @@ export class Sidebar {
 
     wrapper.appendChild(
       this.renderMessage(
-        "Diretório atual não é um repositório Git.",
+        "The current directory is not a Git repository.",
         "warning",
         ICON_WARNING,
       ),
@@ -225,7 +218,7 @@ export class Sidebar {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "gl-btn gl-btn--secondary";
-    button.textContent = "Iniciar repositório Git";
+    button.textContent = "Initialize repository";
     button.addEventListener("click", () => this.handleInit(dir, button));
     wrapper.appendChild(button);
 
@@ -237,7 +230,7 @@ export class Sidebar {
     button: HTMLButtonElement,
   ): Promise<void> {
     button.disabled = true;
-    button.textContent = "Iniciando...";
+    button.textContent = "Starting...";
 
     try {
       const repo = new GitRepo(dir);
@@ -245,7 +238,7 @@ export class Sidebar {
       await this.repoWatcher.refreshNow();
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      notifyError(`Erro ao iniciar repositório: ${message}`);
+      notifyError(`Error while starting: ${message}`);
     } finally {
       // Só reabilita o botão se ele AINDA estiver no DOM. Se o
       // refreshNow() acima disparou um re-render (que é o caminho
@@ -258,7 +251,7 @@ export class Sidebar {
       // o usuário poder tentar de novo. Este é o caso que importa.
       if (button.isConnected) {
         button.disabled = false;
-        button.textContent = "Iniciar repositório Git";
+        button.textContent = "Initialize repository";
       }
     }
   }
@@ -302,7 +295,7 @@ export class Sidebar {
       accentColor: "var(--accent-color)",
       highlightOpen: true,
     });
-    branchTile.setContent(createLoading("Carregando branches..."));
+    branchTile.setContent(createLoading("Loading branches..."));
     wrapper.appendChild(branchTile.element);
     this.cleanups.push(mountBranchTile(branchTile, repo, this.headWatcher));
 
@@ -316,7 +309,7 @@ export class Sidebar {
       accentColor: "var(--accent-color)",
       highlightOpen: true,
     });
-    changesTile.setContent(createLoading("Carregando mudanças..."));
+    changesTile.setContent(createLoading("Loading changes..."));
     wrapper.appendChild(changesTile.element);
 
     const stagedTile = new Tile({
@@ -326,7 +319,7 @@ export class Sidebar {
       accentColor: "var(--accent-color)",
       highlightOpen: true,
     });
-    stagedTile.setContent(createLoading("Carregando staged..."));
+    stagedTile.setContent(createLoading("Loading staged..."));
     wrapper.appendChild(stagedTile.element);
 
     const changesHandle = mountChangesTiles(
@@ -421,25 +414,6 @@ export class Sidebar {
     this.cleanups.push(fileHistoryHandle.unsubscribe);
 
     // ---------------------------------------------------------------
-    // Line History (linha atual do cursor)
-    // ---------------------------------------------------------------
-
-    const lineHistoryTile = new Tile({
-      title: "Line History",
-      defaultOpen: false,
-      icon: ICON_LINE_HISTORY,
-      accentColor: "var(--accent-color)",
-      highlightOpen: true,
-    });
-    wrapper.appendChild(lineHistoryTile.element);
-    const lineHistoryHandle = mountLineHistoryTile(
-      lineHistoryTile,
-      repo,
-      this.activeFileWatcher,
-    );
-    this.cleanups.push(lineHistoryHandle.unsubscribe);
-
-    // ---------------------------------------------------------------
     // Tags
     // ---------------------------------------------------------------
     const tagsTile = new Tile({
@@ -449,8 +423,8 @@ export class Sidebar {
       accentColor: "var(--accent-color)",
       highlightOpen: true,
     });
-    tagsTile.setContent(createLoading("Carregando tags..."));
     wrapper.appendChild(tagsTile.element);
+    tagsTile.setContent(createLoading("Loading tags..."));
     const tagsHandle = mountTagsTile(tagsTile, repo);
     this.cleanups.push(tagsHandle.unsubscribe);
     /* TODO   */
@@ -499,20 +473,6 @@ export class Sidebar {
     // ---------------------------------------------------------------
     const placeholderTiles: TileOptions[] = [
       {
-        title: "Graphs",
-        defaultOpen: false,
-        icon: ICON_COMMIT_GRAPH,
-        accentColor: "var(--git-ignored)",
-        highlightOpen: true,
-      },
-      {
-        title: "Details Commits",
-        defaultOpen: false,
-        icon: ICON_COMMIT_NODE,
-        accentColor: "var(--git-ignored)",
-        highlightOpen: true,
-      },
-      {
         title: "Commits Graphs",
         defaultOpen: false,
         icon: ICON_COMMIT_MERGE,
@@ -554,7 +514,6 @@ export class Sidebar {
         void changesHandle.reload();
         void commitsHandle.reload();
         void tagsHandle.reload();
-        void lineHistoryHandle.reload(); // NOVO
         this.onCommitHook?.();
       }),
     );

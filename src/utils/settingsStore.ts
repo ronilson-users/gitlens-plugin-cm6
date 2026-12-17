@@ -1,6 +1,8 @@
 // src/utils/settingsStore.ts
 const acodeSettings = acode.require("settings");
 
+export type BlameGutterPosition = "left" | "inner" | "off";
+
 export interface GitlensConfig {
   githubToken: string;
   gitlabToken: string;
@@ -10,7 +12,9 @@ export interface GitlensConfig {
   userName: string;
   userEmail: string;
   autoFetchInterval: number;
+  blameEnabled: boolean;
   showBlameInline: boolean;
+  blameGutterPosition: BlameGutterPosition;
   enableStatusBar: boolean;
   enableNotifications: boolean;
   diffTool: string;
@@ -26,7 +30,9 @@ const DEFAULTS: GitlensConfig = {
   userName: "",
   userEmail: "",
   autoFetchInterval: 3000,
+  blameEnabled: true,
   showBlameInline: true,
+  blameGutterPosition: "left",
   enableStatusBar: true,
   enableNotifications: true,
   diffTool: "native",

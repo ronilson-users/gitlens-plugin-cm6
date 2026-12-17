@@ -3,7 +3,7 @@
 // Converte a localização do arquivo ativo do Acode (URI SAF ou path absoluto
 // do DIRETÓRIO + nome do arquivo) em um filepath RELATIVO à raiz do repo,
 // que é o formato que git.log / git.readBlob esperam.
-// Mesma lógica do LineHistoryTile, só que exportada para ser reaproveitada.
+// Mesma lógica do antigo LineHistoryTile (removido), só que exportada para ser reaproveitada.
 
 import pathUtil from "../Fs/path";
 

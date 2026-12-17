@@ -1,6 +1,16 @@
 
 import * as git from "isomorphic-git";
 import http from "isomorphic-git/http/web";
+import { computeScanPaths, parseExcludedDirs, topLevelNames } from "./scanScope";
+
+/**
+ * De onde vem a setting "Pastas fora do scan" (excludeGlobs). Injetada pelo
+ * main.ts para o GitRepo não depender do settingsStore. Ver scanScope.ts.
+ */
+let excludedDirsProvider: () => string = () => "";
+export function setExcludedDirsProvider(fn: () => string): void {
+  excludedDirsProvider = fn;
+}
 
 /**
  * Nome da branch padrão usada ao iniciar um repositório novo pelo plugin.
@@ -101,14 +111,6 @@ function classifyStatusRow(
   return { staged, unstaged };
 }
 
-/**
- * Resultado do blameLine:
- *   - CommitInfo   → commit que introduziu a linha
- *   - "uncommitted" → a linha não existe na versão commitada (HEAD) do arquivo
- *   - null         → sem histórico (arquivo untracked, erro, cancelado)
- */
-export type BlameOutcome = CommitInfo | "uncommitted" | null;
-
 export interface ChangedFile {
   path: string;
   status: "added" | "modified" | "deleted";
@@ -124,14 +126,6 @@ export class GitRepo {
   private corsProxy?: string;
   /** Guard pra só avisar uma vez sobre corsProxy undefined. */
   private warnedAboutMissingProxy = false;
-
-  /**
-   * Cache do blame — chave inclui o headOid atual, então qualquer
-   * commit novo invalida automaticamente (o headOid muda). Também dá
-   * pra invalidar manualmente via clearBlameCache() (chamado pelo
-   * LineHistoryTile quando o onCommit do Sidebar dispara).
-   */
-  private blameCache = new Map<string, BlameOutcome>();
 
   /**
    * Getter em vez de campo estático: lê window.fs no momento do USO, não
@@ -426,7 +420,12 @@ export class GitRepo {
    * ou não). Usado pra popular a ChangesTile inteira.
    */
   async status(): Promise<RawFileStatus[]> {
-    const matrix = await git.statusMatrix({ fs: this.fs, dir: this.dir });
+    const filepaths = await this.scanPaths();
+    const matrix = await git.statusMatrix({
+      fs: this.fs,
+      dir: this.dir,
+      ...(filepaths ? { filepaths } : {}),
+    });
 
     const result: RawFileStatus[] = [];
     for (const [filepath, head, workdir, stage] of matrix) {
@@ -434,6 +433,48 @@ export class GitRepo {
       if (classified) result.push(classified);
     }
     return result;
+  }
+
+  /**
+   * Lista `filepaths` do statusMatrix sem as pastas da raiz configuradas em
+   * "Pastas fora do scan" — e SÓ as que não têm nada rastreado (index ou HEAD),
+   * para nunca esconder uma alteração real. `undefined` = scan completo.
+   * Qualquer falha cai no scan completo: correção vale mais que velocidade.
+   * Custo extra só existe quando uma pasta excluída realmente está na raiz.
+   */
+  private async scanPaths(): Promise<string[] | undefined> {
+    try {
+      const excluded = parseExcludedDirs(excludedDirsProvider());
+      if (excluded.length === 0) return undefined;
+
+      const rootEntries = (await this.fs.promises.readdir(this.dir)).filter(
+        (name: string) => name !== ".git",
+      );
+      if (!rootEntries.some((name: string) => excluded.includes(name))) {
+        return undefined; // nada a podar: scan normal, sem custo extra
+      }
+
+      const indexTop = topLevelNames(
+        await git.listFiles({ fs: this.fs, dir: this.dir }),
+      );
+      let headTop: string[] = [];
+      try {
+        const oid = await git.resolveRef({ fs: this.fs, dir: this.dir, ref: "HEAD" });
+        const { commit } = await git.readCommit({ fs: this.fs, dir: this.dir, oid });
+        const { tree } = await git.readTree({
+          fs: this.fs,
+          dir: this.dir,
+          oid: commit.tree,
+        });
+        headTop = tree.map((entry) => entry.path);
+      } catch {
+        // repo sem commits: não há nada no HEAD
+      }
+      return computeScanPaths({ rootEntries, indexTop, headTop, excluded });
+    } catch (err) {
+      console.warn("[GitRepo] scanPaths falhou; usando scan completo", err);
+      return undefined;
+    }
   }
 
   /**
@@ -695,19 +736,7 @@ export class GitRepo {
   // ==========================================================
 
   /**
-   * Head OID atual (usado como parte da chave do cache). Retorna null
-   * se não conseguir resolver (repo vazio, detached, erro de leitura).
-   */
-  private async currentHeadOid(): Promise<string | null> {
-    try {
-      return await git.resolveRef({ fs: this.fs, dir: this.dir, ref: "HEAD" });
-    } catch {
-      return null;
-    }
-  }
-
-  /**
-   * Lê o blob de `filepath` no commit `oid`. Uso interno do blameLine.
+   * Lê o blob de `filepath` no commit `oid`. Uso interno (fileVersions).
    * Lança se o blob não existir (arquivo não estava no commit) — quem
    * chama trata como "linha não existia nesse commit".
    */
@@ -719,143 +748,6 @@ export class GitRepo {
       filepath,
     });
     return blob;
-  }
-
-  /** Invalida o cache do blame. Chamado quando o HEAD muda (via onCommit). */
-  clearBlameCache(): void {
-    this.blameCache.clear();
-  }
-
-  /**
-   * Retorna o commit que introduziu a linha `lineContent` do arquivo
-   * `filepath`, procurando até `depth` commits atrás (default 30).
-   *
-   * `lineNumber` é 1-based, vindo do CodeMirror (state.doc.lineAt(pos).number).
-   * Usado como desempate quando a linha está em branco (senão qualquer
-   * commit com uma linha vazia "casaria").
-   *
-   * Retorna null quando:
-   *   - o arquivo nunca foi commitado (untracked / sem histórico);
-   *   - o blob não pode ser lido em nenhum commit (binário/corrompido);
-   *   - o arquivo não existe em nenhum commit (arquivo novo);
-   *   - `filepath` chegou com formato inválido (URI/path absoluto/barra
-   *     nas pontas) — defeito do caller, logado e descartado.
-   */
-  async blameLine(
-    filepath: string,
-    lineContent: string,
-    lineNumber: number,
-    depth: number = 30,
-    isStale: () => boolean = () => false,
-  ): Promise<BlameOutcome> {
-    // Defesa: git.log/readBlob rejeitam filepath com "/" inicial/final
-    // ou path absoluto/URI. Se chegou algo assim, é bug do caller — loga
-    // e devolve null em vez de deixar a lib lançar.
-    if (
-      !filepath ||
-      filepath.startsWith("/") ||
-      filepath.endsWith("/") ||
-      filepath.startsWith("content://") ||
-      filepath.startsWith("file://") ||
-      filepath.includes("://")
-    ) {
-      console.error(
-        `[GitRepo] blameLine received invalid filepath (expected repo-relative): "${filepath}"`,
-      );
-      return null;
-    }
-
-    // `isStale()` é checado entre as operações caras (cada uma é várias
-    // IPCs via SAF). Quando o cursor já andou, abortamos cedo e NÃO
-    // gravamos nada no cache — senão um resultado cancelado viraria
-    // "verdade" pra essa chave. Isso evita empilhar blames antigos na
-    // fila de IPC e travar o status() do ChangesTile.
-    if (isStale()) return null;
-
-    const headOid = await this.currentHeadOid();
-    if (!headOid) return null; // repo vazio
-    if (isStale()) return null;
-
-    const cacheKey = `${headOid}::${filepath}::${lineContent || `#${lineNumber}`}`;
-    if (this.blameCache.has(cacheKey)) {
-      return this.blameCache.get(cacheKey) ?? null;
-    }
-
-    let result: BlameOutcome = null;
-
-    try {
-      const commits = await this.log({ filepath, depth });
-      if (isStale()) return null;
-
-      if (commits.length === 0) {
-        this.blameCache.set(cacheKey, null);
-        return null;
-      }
-
-      const isBlankLine = lineContent.trim() === "";
-      // Filtro de matching: pra linha em branco, comparar posição
-      // (linhas[lineNumber-1] === ""); pra linha não-vazia, comparar
-      // conteúdo (linhas.includes(lineContent)).
-      const matches = (lines: string[]): boolean => {
-        if (isBlankLine) {
-          return lines[lineNumber - 1] === "";
-        }
-        return lines.includes(lineContent);
-      };
-
-      let culprit: CommitInfo | null = null;
-      let previous: CommitInfo | null = null;
-
-      for (let i = 0; i < commits.length; i++) {
-        const commit = commits[i];
-        if (isStale()) return null;
-
-        let lines: string[] | null = null;
-        try {
-          const blob = await this.readBlobAt(commit.oid, filepath);
-          const text = new TextDecoder().decode(blob);
-          lines = text.split("\n");
-        } catch {
-          // Blob ausente/corrompido nesse commit (arquivo criado depois,
-          // binário, etc.) — trata como "linha não existia aqui".
-          lines = null;
-        }
-
-        const has = lines !== null && matches(lines);
-
-        // Primeiro commit da lista = versão atual commitada (HEAD) do
-        // arquivo. Se a linha NÃO está nela, ela ainda não foi commitada
-        // (ou foi editada depois do último commit). Antes isso caía em
-        // `culprit = previous ?? commit` e atribuía a linha ao último
-        // commit do arquivo, o que estava errado.
-        if (i === 0 && !has) {
-          this.blameCache.set(cacheKey, "uncommitted");
-          return "uncommitted";
-        }
-
-        if (!has) {
-          // Commit não contém a linha → culpado é o anterior (mais novo).
-          culprit = previous ?? commit;
-          break;
-        }
-
-        previous = commit;
-      }
-
-      // Se chegamos ao fim sem achar um "não contém", o mais antigo do
-      // log é a fronteira do que conhecemos — assume como culpado.
-      if (culprit === null) {
-        culprit = commits[commits.length - 1];
-      }
-
-      result = culprit;
-    } catch (err) {
-      console.error(`[GitRepo] blameLine("${filepath}") failed:`, err);
-      result = null;
-    }
-
-    this.blameCache.set(cacheKey, result);
-    return result;
   }
 
   // ==========================================================

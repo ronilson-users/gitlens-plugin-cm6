@@ -1,5 +1,4 @@
 /* TODO  */
-
 // main.ts
 import plugin from "../plugin.json";
 import { Sidebar } from "./ui/Sidebar";
@@ -10,25 +9,18 @@ import { saveToken, type TokenKey } from "./utils/tokenStore";
 import { setupGitEnv } from "./utils/setupGitEnv";
 import { registerPaletteCommand } from "./utils/paletteCommand";
 import { notifyGitError } from "./ui/notify"; // ajuste o path se necessário
-
-import "./css/main.scss";
-import { BlameController } from "./ui/BlameGutter";
+import { BlameController, type BlameAppearance } from "./ui/BlameGutter";
+import { ChangeController } from "./ui/ChangeGutter";
 import { RepoWatcher } from "./core/watchers/RepoWatcher";
+import { setExcludedDirsProvider } from "./core/git/gitRepo";
+import "./css/main.scss";
 
-
-
-
-
-
-
-
-
-// -----------------------------------------------------------------
+// -----------------------------------------------
 // Tipagem mínima da API `commands` do Acode (Utilities > Commands).
 // Se o projeto já tiver essa interface em globals.d.ts, remova a
 // duplicata daqui e importe de lá.
 // Referência: https://docs.acode.app/docs/utilities/commands
-// -----------------------------------------------------------------
+// ------------------------------------------------
 
 interface CommandDescriptor {
   name: string;
@@ -36,6 +28,7 @@ interface CommandDescriptor {
   bindKey?: string | { win?: string; linux?: string; mac?: string };
   exec: (view?: unknown, args?: unknown) => boolean | void;
 }
+
 
 interface Commands {
   addCommand(descriptor: CommandDescriptor): void;
@@ -57,6 +50,7 @@ const GITLENS_OPEN_PAGE_COMMAND = "gitlens.openPage";
 // Referência: https://docs.acode.app/docs/global-apis/acode#settings-object
 // -----------------------------------------------------------------
 
+
 interface NativeSettingItem {
   key: string;
   text: string;
@@ -67,7 +61,8 @@ interface NativeSettingItem {
   valueText?: (value: unknown) => string;
   checkbox?: boolean;
   select?: Array<[string, string] | string>;
-  prompt?: boolean;
+  /** Texto do diálogo: o Acode espera a mensagem, não um boolean. */
+  prompt?: string;
   promptType?: "text" | "number" | "email" | "password" | "tel" | "url";
   promptOptions?: {
     match?: RegExp;
@@ -92,7 +87,18 @@ class GitlensPlugin {
   private gitlensPage: GitlensPage | null = null;
   /** Watcher próprio: o blame funciona sem a aba da sidebar ter sido aberta. */
   private blameRepoWatcher: RepoWatcher | null = null;
-  private blame = new BlameController({ getRepo: () => this.getBlameRepo() });
+  /** Aparência do blame, atualizada por applyBlameSettings() (evita ler settings a cada frame). */
+  private blameAppearance: BlameAppearance = { gutter: "left", inline: true };
+  private blame = new BlameController({
+    getRepo: () => this.getBlameRepo(),
+    getAppearance: () => this.blameAppearance,
+  });
+  /** Marcas de mudança no editor (git gutter). Divide o espaço da margem com o blame. */
+  private changeMarks = new ChangeController({
+    getRepo: () => this.getBlameRepo(),
+    getInnerShift: () =>
+      this.blame.isEnabled && this.blameAppearance.gutter === "inner" ? 14 : 0,
+  });
 
   private sidebarApps: Acode.SidebarApps | null = null;
 
@@ -108,7 +114,7 @@ class GitlensPlugin {
     _cacheFile: Acode.FileSystem,
     _cacheFileUrl: string,
   ): Promise<void> {
-  //  console.log("Plugin Gitlens inicializado");
+    //  console.log("Plugin Gitlens inicializado");
 
     // 🔧 Configura o ambiente Git ANTES de qualquer coisa que possa
     // precisar de window.fs/window.pfs.
@@ -123,7 +129,11 @@ class GitlensPlugin {
 
     // Blame: watcher próprio de repo + liga sozinho ao carregar o plugin.
     this.blameRepoWatcher = new RepoWatcher();
-    this.blame.start();
+
+    // "Pastas fora do scan": lida a cada status(), então vale já no próximo reload.
+    setExcludedDirsProvider(() => settingsStore.get("excludeGlobs"));
+    this.applyBlameSettings();
+    this.applyChangeSettings();
   }
 
   // ==========================================================
@@ -132,7 +142,7 @@ class GitlensPlugin {
   private registerCommands(): void {
     this.gitlensPage = createGitlensPage(() => this.getActiveRepo());
 
-    const commands = acode.require("commands") as Commands;
+    const commands = acode.require("commands") as unknown as Commands;
     commands.addCommand({
       name: GITLENS_OPEN_PAGE_COMMAND,
       description: "GitLens: Open Commits Graph",
@@ -141,17 +151,83 @@ class GitlensPlugin {
         this.gitlensPage?.open();
         return true;
       },
-    }); 
+    });
     // em registerCommands():
-commands.addCommand({ name: "gitlens.toggleBlame", description: "GitLens: Toggle Blame",
-  bindKey: { win: "Ctrl-Alt-B" }, exec: () => { const on = this.blame.toggle(); window.toast?.(on ? "Blame ativado" : "Blame desativado", 1500); return true; } });
-commands.addCommand({ name: "gitlens.blameNext", description: "GitLens: Next Blame Block",
-  bindKey: { win: "Ctrl-Alt-J" }, exec: () => { this.blame.jumpBlock(1); return true; } });
-commands.addCommand({ name: "gitlens.blameDiagnose", description: "GitLens: Blame Diagnose",
-  exec: () => { window.toast?.(this.blame.diagnose(), 6000); return true; } });
-commands.addCommand({ name: "gitlens.blamePrev", description: "GitLens: Previous Blame Block",
-  bindKey: { win: "Ctrl-Alt-K" }, exec: () => { this.blame.jumpBlock(-1); return true; } });
+    commands.addCommand({
+      name: "gitlens.toggleBlame",
+      description: "GitLens: Toggle Blame",
+      bindKey: { win: "Ctrl-Alt-B" },
+      exec: () => {
+        const on = this.blame.toggle();
+        settingsStore.set("blameEnabled", on);
+        window.toast?.(on ? "Blame Actived" : "Blame desativado", 1500);
+        return true;
+      },
+    });
+    commands.addCommand({
+      name: "gitlens.blameNext",
+      description: "GitLens: Next Blame Block",
+      bindKey: { win: "Ctrl-Alt-J" },
+      exec: () => {
+        this.blame.jumpBlock(1);
+        return true;
+      },
+    });
+    commands.addCommand({
+      name: "gitlens.blameDiagnose",
+      description: "GitLens: Blame Diagnose",
+      exec: () => {
+        window.toast?.(this.blame.diagnose(), 6000);
+        return true;
+      },
+    });
+    commands.addCommand({
+      name: "gitlens.blamePrev",
+      description: "GitLens: Previous Blame Block",
+      bindKey: { win: "Ctrl-Alt-K" },
+      exec: () => {
+        this.blame.jumpBlock(-1);
+        return true;
+      },
+    });
 
+    // Marcas de mudança (git gutter) — para avaliar antes de dar o "+".
+    commands.addCommand({
+      name: "gitlens.toggleChangeMarks",
+      description: "GitLens: Toggle Change Marks",
+      exec: () => {
+        const on = this.changeMarks.toggle();
+        settingsStore.set("changeMarks", on);
+        window.toast?.(on ? "Marcas de mudança ativadas" : "Marcas de mudança desativadas", 1500);
+        return true;
+      },
+    });
+    commands.addCommand({
+      name: "gitlens.changeNext",
+      description: "GitLens: Next Change",
+      bindKey: { win: "Ctrl-Alt-N" },
+      exec: () => {
+        this.changeMarks.jump(1);
+        return true;
+      },
+    });
+    commands.addCommand({
+      name: "gitlens.changePrev",
+      description: "GitLens: Previous Change",
+      bindKey: { win: "Ctrl-Alt-P" },
+      exec: () => {
+        this.changeMarks.jump(-1);
+        return true;
+      },
+    });
+    commands.addCommand({
+      name: "gitlens.changeToggleBase",
+      description: "GitLens: Change Marks — compare with index / HEAD",
+      exec: () => {
+        this.changeMarks.toggleBase();
+        return true;
+      },
+    });
 
     // Trocar branch via Palette (Ctrl+Shift+P do próprio Acode — sem bindKey)
     this.cleanupCheckoutCommand = registerPaletteCommand({
@@ -184,6 +260,26 @@ commands.addCommand({ name: "gitlens.blamePrev", description: "GitLens: Previous
    * Ponto único de acesso ao repo ativo.
    * Não depende só de this.sidebar (ele só existe depois que a aba abre).
    */
+  /** Liga/desliga as marcas de mudança conforme a setting "Marcas de mudança no editor". */
+  private applyChangeSettings(): void {
+    const on = settingsStore.getAll().changeMarks;
+    if (on && !this.changeMarks.isEnabled) this.changeMarks.start();
+    else if (!on && this.changeMarks.isEnabled) this.changeMarks.stop();
+  }
+
+  /** Aplica as settings do blame: liga/desliga e redesenha com a aparência atual. */
+  private applyBlameSettings(): void {
+    const cfg = settingsStore.getAll();
+    this.blameAppearance = {
+      gutter: cfg.blameGutterPosition,
+      inline: cfg.showBlameInline,
+    };
+    if (cfg.blameEnabled && !this.blame.isEnabled) this.blame.start();
+    else if (!cfg.blameEnabled && this.blame.isEnabled) this.blame.stop();
+    else this.blame.redraw();
+    this.changeMarks.redraw(); // a posição do blame muda o espaço das marcas
+  }
+
   /**
    * Repo para o blame: usa o da sidebar se ela já foi aberta; senão cai no
    * RepoWatcher próprio (que também grava Path_ProjectRoot para o SAF).
@@ -261,12 +357,24 @@ commands.addCommand({ name: "gitlens.blamePrev", description: "GitLens: Previous
         };
       }
 
+      if (field.type === "select") {
+        const opts = field.options ?? [];
+        return {
+          key: field.key,
+          text: field.label,
+          select: opts,
+          value: config[field.key],
+          valueText: (v: unknown) =>
+            opts.find(([val]) => val === v)?.[1] ?? String(v),
+        };
+      }
+
       if (field.type === "password") {
         const hasValue = !!config[field.key];
         return {
           key: field.key,
           text: field.label,
-          prompt: true,
+          prpmpt: field.label,
           promptType: "password",
           value: "",
           valueText: () => (hasValue ? "•".repeat(8) : "Não definido"),
@@ -276,7 +384,7 @@ commands.addCommand({ name: "gitlens.blamePrev", description: "GitLens: Previous
       return {
         key: field.key,
         text: field.label,
-        prompt: true,
+        prompt: field.label,
         promptType: field.type,
         value: config[field.key],
       };
@@ -296,6 +404,14 @@ commands.addCommand({ name: "gitlens.blamePrev", description: "GitLens: Previous
           key as keyof GitlensConfig,
           parsed as GitlensConfig[keyof GitlensConfig],
         );
+        if (
+          key === "blameEnabled" ||
+          key === "showBlameInline" ||
+          key === "blameGutterPosition"
+        ) {
+          this.applyBlameSettings();
+        }
+        if (key === "changeMarks") this.applyChangeSettings();
       },
     };
   }
@@ -308,13 +424,17 @@ commands.addCommand({ name: "gitlens.blamePrev", description: "GitLens: Previous
     }
     this.sidebar?.destroy();
 
-    const commands = acode.require("commands") as Commands;
+    const commands = acode.require("commands") as unknown as Commands;
     commands.removeCommand(GITLENS_OPEN_PAGE_COMMAND);
     for (const name of [
       "gitlens.toggleBlame",
       "gitlens.blameNext",
       "gitlens.blamePrev",
       "gitlens.blameDiagnose",
+      "gitlens.toggleChangeMarks",
+      "gitlens.changeNext",
+      "gitlens.changePrev",
+      "gitlens.changeToggleBase",
     ]) {
       try {
         commands.removeCommand(name);
@@ -323,6 +443,7 @@ commands.addCommand({ name: "gitlens.blamePrev", description: "GitLens: Previous
       }
     }
     this.blame.stop();
+    this.changeMarks.stop();
     this.blameRepoWatcher?.destroy();
     this.blameRepoWatcher = null;
 

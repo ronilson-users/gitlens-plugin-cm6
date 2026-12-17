@@ -4,7 +4,9 @@ import type { GitlensConfig } from "../utils/settingsStore";
 export const FIELDS: Array<{
   key: keyof GitlensConfig;
   label: string;
-  type: "text" | "email" | "number" | "boolean" | "password";
+  type: "text" | "email" | "number" | "boolean" | "password" | "select";
+  /** só para type "select": [valor, rótulo] */
+  options?: Array<[string, string]>;
 }> = [
   { key: "userName",         label: "Nome (git config)",     type: "text" },
   { key: "userEmail",        label: "Email (git config)",    type: "email" },
@@ -13,8 +15,19 @@ export const FIELDS: Array<{
   { key: "gitlabHost",       label: "Host do GitLab",        type: "text" },
   { key: "autoFetchInterval",label: "Intervalo de fetch (ms)", type: "number" },
   { key: "diffTool",         label: "Ferramenta de diff",    type: "text" },
-  { key: "excludeGlobs",     label: "Globs ignorados",       type: "text" },
-  { key: "showBlameInline",  label: "Blame inline",          type: "boolean" },
+  { key: "excludeGlobs",     label: "Pastas fora do scan",   type: "text" },
+  { key: "blameEnabled",     label: "Blame no editor",       type: "boolean" },
+  { key: "showBlameInline",  label: "Blame no fim da linha", type: "boolean" },
+  {
+    key: "blameGutterPosition",
+    label: "Barras do blame na margem",
+    type: "select",
+    options: [
+      ["left", "Borda esquerda"],
+      ["inner", "Junto ao código"],
+      ["off", "Ocultas"],
+    ],
+  },
   { key: "enableStatusBar",  label: "Status bar",            type: "boolean" },
   { key: "enableNotifications", label: "Notificações",       type: "boolean" },
   { key: "githubToken",      label: "Token do GitHub",       type: "password" },

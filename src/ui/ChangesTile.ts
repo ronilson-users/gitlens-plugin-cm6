@@ -51,7 +51,7 @@ import { Tile } from "./Tile";
 import { createLoading } from "./Loading";
 import { notifyGitError } from "./notify";
 import { getStatusSymbolAndColor } from "./StatusMap";
-import { ICON_REFRESH, ICON_TRASH } from "./icons";
+import { ICON_TRASH } from "./icons";
 import pathUtil from "../Fs/path";
 
 export interface ChangesTilesHandle {
@@ -164,24 +164,13 @@ export function mountChangesTiles(
     const toolbar = document.createElement("div");
     toolbar.className = "gl-changes-toolbar";
 
-    const refreshBtn = document.createElement("button");
-    refreshBtn.type = "button";
-    refreshBtn.className = "gl-changes-toolbar__btn";
-    refreshBtn.innerHTML = ICON_REFRESH;
-    refreshBtn.setAttribute("aria-label", "Atualizar");
-    refreshBtn.title = "Atualizar";
-    // Refresh manual = o usuário pediu explicitamente pra ressincronizar
-    // tudo, não só um arquivo — sempre cheio.
-    refreshBtn.addEventListener("click", () => void reload());
-    toolbar.appendChild(refreshBtn);
-
     let stageAllBtn: HTMLButtonElement | null = null;
     if (mode === "unstaged") {
       stageAllBtn = document.createElement("button");
       stageAllBtn.type = "button";
       stageAllBtn.className =
         "gl-btn gl-btn--secondary gl-changes-toolbar__stage-all";
-      stageAllBtn.textContent = "Adicionar tudo";
+      stageAllBtn.textContent = "Add all";
       stageAllBtn.hidden = true;
       stageAllBtn.addEventListener("click", () =>
         void stageAll(stageAllBtn as HTMLButtonElement),
@@ -345,7 +334,7 @@ export function mountChangesTiles(
       // Erro de reload obsoleto: ignora. Sem isso, o timeout de 15s
       // do fileSystem() polui o console com erro do repo antigo.
       if (myToken !== renderToken) return;
-      console.error("[ChangesTile] falha ao carregar status:", err);
+      console.error("[ChangesTile] failed to load status:", err);
       hasList = false;
       const retry = () => void reload();
       changesTile.setContent(renderError(err, retry));
@@ -385,7 +374,7 @@ const reloadOne = async (filepath: string): Promise<void> => {
       applyOne(filepath, row);
     } catch (err) {
       if (myToken !== renderToken) return;
-      console.error("[ChangesTile] falha ao atualizar status de", filepath, err);
+      console.error("[ChangesTile] failed to update status of", filepath, err);
       notifyGitError(err);
     }
   };
@@ -611,7 +600,7 @@ const reloadOne = async (filepath: string): Promise<void> => {
 
   async function discard(row: RawFileStatus, itemEl: HTMLElement): Promise<void> {
     const ok = confirm(
-      `Descartar as mudanças em "${row.filepath}"?\n\nIsso não pode ser desfeito.`,
+      `Discard the changes in "${row.filepath}"?\n\nThis cannot be undone.`,
     );
     if (!ok) return;
 

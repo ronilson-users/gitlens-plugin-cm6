@@ -19,7 +19,6 @@ import { notifyError, notifySuccess, notifyGitError, notifyWarning } from "./not
 import { ICON_TRASH } from "./icons";
 
 const ICON_CLOUD = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h.79a4.5 4.5 0 1 1 0 9Z"/></svg>`;
-const ICON_REFRESH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6"/><path d="M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>`;
 const ICON_PLUS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>`;
 
 export interface RemoteTileHandle {
@@ -38,13 +37,6 @@ export function mountRemoteTile(tile: Tile, repo: GitRepo): RemoteTileHandle {
   countEl.className = "gl-tags-toolbar__count";
   countEl.textContent = "—";
 
-  const refreshBtn = document.createElement("button");
-  refreshBtn.type = "button";
-  refreshBtn.className = "gl-changes-toolbar__btn";
-  refreshBtn.title = "Recarregar remotes";
-  refreshBtn.innerHTML = ICON_REFRESH;
-  refreshBtn.addEventListener("click", () => void reload());
-
   const newRemoteBtn = document.createElement("button");
   newRemoteBtn.type = "button";
   newRemoteBtn.className = "gl-changes-toolbar__btn";
@@ -54,7 +46,7 @@ export function mountRemoteTile(tile: Tile, repo: GitRepo): RemoteTileHandle {
   newRemoteBtn.innerHTML = ICON_PLUS;
   newRemoteBtn.addEventListener("click", () => toggleForm());
 
-  toolbar.append(countEl, newRemoteBtn, refreshBtn);
+  toolbar.append(countEl, newRemoteBtn);
 
   // ---- Formulário "Novo remote" --------------------------------------
   const form = document.createElement("div");
