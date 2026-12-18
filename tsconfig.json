@@ -11,7 +11,7 @@
     "strict": true,
     "skipLibCheck": true,
     "outDir": "dist",
-    "types": ["acode-plugin-types"]
+    "types": ["acode-plugin-types", "node"]
   },
   "include": ["src/**/*"],
   "exclude": ["./dist/**/*"]
