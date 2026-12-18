@@ -27,6 +27,7 @@ import {
   UNCOMMITTED_COLOR,
 } from "../core/blame/format";
 import { toRepoRelativeFilepath } from "../utils/repoPath";
+import { placePill } from "../core/blame/pillPlacement";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type CMView = any;
@@ -453,15 +454,28 @@ export class BlameController {
       ? `${commit.authorName} • ${relativeTime(commit.timestamp)} • ${commit.summary}`
       : "Não commitado";
     const line = doc.line(cursorLine0 + 1);
-    const coords = view.coordsAtPos(line.to);
-    if (!coords) return;
-    const left = coords.right - hostRect.left + 24;
-    const maxW = hostRect.width - left - 28; // folga p/ as abas laterais de outros plugins
-    if (maxW < 60) return;
-    pill.style.left = left + "px";
-    pill.style.top = coords.top - hostRect.top + "px";
-    pill.style.maxWidth = maxW + "px";
-    pill.style.height = coords.bottom - coords.top + "px";
+    // Posição pelo bloco da linha (estável); coordsAtPos sozinho erra em linha vazia.
+    const contentDom = view.contentDOM as HTMLElement | undefined;
+    const contentLeft = contentDom
+      ? contentDom.getBoundingClientRect().left +
+        (parseFloat(getComputedStyle(contentDom).paddingLeft) || 0)
+      : hostRect.left;
+    const place = placePill({
+      block: view.lineBlockAt(line.from),
+      documentTop: view.documentTop,
+      hostLeft: hostRect.left,
+      hostTop: hostRect.top,
+      hostWidth: hostRect.width,
+      coords: view.coordsAtPos(line.to, -1) ?? null,
+      contentLeft,
+      lineEmpty: line.length === 0,
+      lineHeight: view.defaultLineHeight || 20,
+    });
+    if (!place) return;
+    pill.style.left = place.left + "px";
+    pill.style.top = place.top + "px";
+    pill.style.maxWidth = place.maxWidth + "px";
+    pill.style.height = place.height + "px";
     pill.style.display = "block";
   }
 

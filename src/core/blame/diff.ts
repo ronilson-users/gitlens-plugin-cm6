@@ -1,3 +1,4 @@
+// src/core/blame/diff.ts
 /**
  * Diff de linhas (Myers, O(ND)) que devolve, para cada linha de `b` (nova),
  * o índice da linha correspondente em `a` (antiga) ou -1 se a linha é nova.

@@ -1,3 +1,4 @@
+//src/core/blame/engine.ts
 import { matchLines } from "./diff";
 import { BlameError } from "./types";
 import type {
@@ -9,11 +10,19 @@ import type {
   CommitInfo,
 } from "./types";
 
-
-
 const decoder = new TextDecoder("utf-8");
 
-const splitText = (text: string): string[] => text.split(/\r\n|\n|\r/);
+/**
+ * Divide o texto em linhas preservando a semântica do editor:
+ * um "\n" final NÃO gera uma linha vazia extra.
+ * Ex.: "a\nb\n" -> ["a", "b"]; "a\nb" -> ["a", "b"]; "" -> [].
+ */
+const splitText = (text: string): string[] => {
+  if (text.length === 0) return [];
+  const parts = text.split(/\r\n|\n|\r/);
+  if (parts.length > 0 && parts[parts.length - 1] === "") parts.pop();
+  return parts;
+}
 
 const now = (): number =>
   typeof performance !== "undefined" ? performance.now() : Date.now();
@@ -22,7 +31,8 @@ const yieldToUI = (): Promise<void> =>
   new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 function checkAbort(signal?: AbortSignal): void {
-  if (signal?.aborted) throw new BlameError("ABORTED", "blame cancelado");
+  if (signal?.aborted) throw new BlameError("ABORTED", "blame cancelled");
+// eslint-disable-next-line semi
 }
 
 export function buildBlocks(lineOids: (string | null)[]): BlameBlock[] {
@@ -35,6 +45,9 @@ export function buildBlocks(lineOids: (string | null)[]): BlameBlock[] {
     }
   }
   return blocks;
+  // eslint-disable-next-line no-trailing-spaces
+  
+// eslint-disable-next-line semi
 }
 
 function toBlameCommit(c: CommitInfo): BlameCommit {
@@ -78,17 +91,21 @@ export async function computeCommittedBlame(
   const headOid = await source.resolveHead();
   checkAbort(signal);
 
-  const history = await source.log(filepath, maxDepth);
+  // pede 1 a mais para distinguir "tem exatamente maxDepth commits" de
+  // "foi cortado em maxDepth"
+  const history = await source.log(filepath, maxDepth + 1);
   checkAbort(signal);
   if (history.length === 0) {
-    throw new BlameError("NO_HISTORY", "arquivo sem histórico (nunca commitado)");
+    throw new BlameError("NO_HISTORY", "file with no history (never committed)");
   }
   const truncated =
-    history.length >= maxDepth || history[history.length - 1].boundary === true;
+    history.length > maxDepth ||
+    history[history.length - 1].boundary === true;
+  if (history.length > maxDepth) history.length = maxDepth;
 
   const newestBytes = await source.readFileAt(history[0].oid, filepath);
   if (!newestBytes) {
-    throw new BlameError("NO_HISTORY", "arquivo não existe na versão mais recente");
+    throw new BlameError("NO_HISTORY", "file does not exist in the latest version");
   }
 
   const lines = splitText(decoder.decode(newestBytes));
@@ -106,6 +123,7 @@ export async function computeCommittedBlame(
 
     if (!olderEntry) {
       // commit mais antigo da lista: tudo que sobrou vem dele
+      // (boundary commits são marcados como tal pelo `truncated`, não aqui)
       for (let l = 0; l < n; l++) {
         if (cursor[l] >= 0) {
           lineOids[l] = commit.oid;
@@ -177,13 +195,18 @@ export function overlayWorking(
   for (let i = 0; i < working.length; i++) {
     const src = map[i];
     if (src >= 0) {
-      lineOids[i] = base.lineOids[src];
+      const oid = base.lineOids[src];
+      lineOids[i] = oid;
+      // detecta também linhas reatribuídas/movidas, não só linhas novas
+      if (i >= base.lineOids.length || oid !== base.lineOids[i]) changed = true;
     } else {
       lineOids[i] = null;
       changed = true;
     }
   }
-  if (!changed && working.length === base.lines.length) return base;
+  // se o tamanho mudou, mudou — independente de oid
+  if (working.length !== base.lines.length) changed = true;
+  if (!changed) return base;
   return {
     ...base,
     lines: working,

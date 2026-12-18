@@ -1,3 +1,8 @@
+// src/core/blame/BlameService.ts
+/**
+ * Algo a ver aqui TODO
+ *
+ */
 import { computeCommittedBlame, overlayWorking } from "./engine";
 import { BlameError } from "./types";
 import type { BlameResult, BlameSource } from "./types";
@@ -60,7 +65,7 @@ export class BlameService {
     const key = `${headOid}|${this.ignoreWhitespace ? 1 : 0}|${filepath}`;
 
     if (this.noHistory.has(key)) {
-      throw new BlameError("NO_HISTORY", "arquivo sem histórico");
+      throw new BlameError("NO_HISTORY", "file with no history");
     }
 
     let base = this.cache.get(key);
