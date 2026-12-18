@@ -1,3 +1,4 @@
+//src/Fs/FileSystem.ts
 import { PromiseFs } from "./PromiseFs";
 import once from "just-once";
 
@@ -103,20 +104,6 @@ export interface FsClientPromise {
   createFile(path: string): Promise<string>
 }
 
-// function wrapCallback(opts: any, cb: any = undefined) {
-//   if (typeof opts === "function") {
-//     cb = opts;
-//   }
-//   const originalCb = cb;
-//   cb = once((err: any, ...rest: any[]) => {
-//     if (err) {
-//       console.error(`[FileSystem.wrapCallback] callback recebeu erro:`, err);
-//     }
-//     return originalCb(err, ...rest);
-//   });
-//   const resolve = (...args: any) => cb(null, ...args)
-//   return [resolve, cb];
-// }
 
 
 export function wrapCallback(opts: any, cb: any = undefined) {

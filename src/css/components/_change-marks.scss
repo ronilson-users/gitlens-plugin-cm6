@@ -1,0 +1,80 @@
+// components/_change-marks.scss
+//
+// Marcas de mudança no editor (src/ui/ChangeGutter.ts): barras verdes
+// (adicionado), azuis (modificado) e uma seta vermelha (removido) ao lado da
+// margem. O card do trecho reaproveita o visual do card do blame
+// (.gl-blame-sheet em _blame.scss); aqui só o que é diferente.
+
+.gl-chg-gutter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 12px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 201; // acima da margem do CM6 (z-index 200)
+}
+
+.gl-chg-bar {
+  position: absolute;
+  left: 0;
+  width: 12px;
+  pointer-events: auto;
+  touch-action: manipulation;
+
+  &::before {
+    content: "";
+    position: absolute;
+    left: 1px;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--gl-chg-c);
+  }
+
+  &.is-added {
+    --gl-chg-c: var(--git-added, #3fb950);
+  }
+
+  // Modificado = AZUL (padrão do VS Code/GitHub). Não usa --git-modified (âmbar):
+  // as barras do blame para commits recentes já são âmbar e se confundiriam.
+  // Dá para trocar a cor pelo tema definindo --gl-chg-modified.
+  &.is-modified {
+    --gl-chg-c: var(--gl-chg-modified, #58a6ff);
+  }
+
+  // removido: setinha apontando para o ponto onde as linhas sumiram
+  &.is-removed {
+    --gl-chg-c: var(--git-deleted, #f85149);
+
+    &::before {
+      top: 3px;
+      bottom: auto;
+      width: 0;
+      height: 0;
+      border-radius: 0;
+      background: none;
+      border-left: 7px solid var(--gl-chg-c);
+      border-top: 4px solid transparent;
+      border-bottom: 4px solid transparent;
+    }
+  }
+}
+
+// texto antigo do trecho, dentro do card
+.gl-chg-old {
+  margin: 6px 0;
+  padding: 6px 8px;
+  max-height: 28vh;
+  overflow: auto;
+  border-left: 3px solid var(--git-deleted, #f85149);
+  border-radius: 6px;
+  background: var(--git-deleted-bg, rgba(248, 81, 73, 0.15));
+  font: #{12px}/#{1.4} monospace;
+  white-space: pre;
+}
+
+.gl-chg-sheet .gl-chg-danger {
+  color: var(--git-deleted, #f85149);
+}
