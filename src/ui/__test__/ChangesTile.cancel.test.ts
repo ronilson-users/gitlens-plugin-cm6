@@ -31,7 +31,9 @@ import type { RawFileStatus } from "../../core/git/gitRepo";
 
 /** Promise com resolve/reject manuais — pra controlar a ordem dos awaits. */
 function deferred<T>() {
+  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
   let resolve!: (v: T) => void;
+  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
   let reject!: (e: unknown) => void;
   const promise = new Promise<T>((res, rej) => {
     resolve = res;
@@ -44,6 +46,7 @@ function deferred<T>() {
 function makeFakeTile() {
   const setContent = vi.fn();
   const setBadge = vi.fn();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return { setContent, setBadge } as any;
 }
 
@@ -75,6 +78,7 @@ describe("mountChangesTiles — token de cancelamento", () => {
     // Globais que ChangesTile.ts toca no import ou no mount.
     // getFileIconClass() chama acode.require('helpers') — devolve algo
     // inofensivo. editorManager.on é chamado por wireSaveListener().
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (globalThis as any).acode = {
       require: () => ({ getIconForFile: () => "icon-file" }),
     };

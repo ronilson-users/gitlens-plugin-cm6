@@ -5,6 +5,16 @@
 // que é o formato que git.log / git.readBlob esperam.
 // Mesma lógica do antigo LineHistoryTile (removido), só que exportada para ser reaproveitada.
 
+/**
+ * NOTE
+ * Avaliar a possibilidade de usar /Public
+ *
+ */
+
+
+
+
+
 import pathUtil from "../Fs/path";
 
 export function toRepoRelativeFilepath(

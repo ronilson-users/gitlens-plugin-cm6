@@ -5,7 +5,13 @@
 // CommitGraph real que consome graphLayout.
 
 import { renderRow } from "./renderRow";
-import { MOCK_MERGE, MOCK_LINEAR, type MockRow } from "./prototype";
+import { MOCK_MERGE, type MockRow } from "./prototype";
+
+// eslint-disable-next-line no-warning-comments
+/** TODO
+ * NOTE CLAUDE verificar se tem uso
+ *
+ */
 
 const LANE_COLORS = [
   "var(--gl-lane-0, #4a9eff)", // azul

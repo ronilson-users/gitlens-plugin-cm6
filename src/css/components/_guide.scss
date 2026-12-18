@@ -26,21 +26,6 @@ $guide-mark-offset: $guide-mark-size + $guide-item-gap; // 30px
     opacity: 0.8;
   }
 
-  &__refresh {
-    // Alvo de toque mínimo no mobile (32px) com o SVG centralizado.
-    min-width: 32px;
-    min-height: 32px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 4px;
-
-    svg {
-      width: 16px;
-      height: 16px;
-    }
-  }
-
   &__item {
     display: flex;
     gap: $guide-item-gap;

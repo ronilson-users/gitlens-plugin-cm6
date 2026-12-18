@@ -1,7 +1,13 @@
 import * as Diff from 'diff';
 
-export async function showDiffViewer(filename, localContent, remoteContent) {
-  return new Promise((resolve) => {
+export type DiffChoice = 'remote' | 'local' | 'merge' | null;
+
+export async function showDiffViewer(
+  filename: string,
+  localContent?: string,
+  remoteContent?: string,
+): Promise<DiffChoice> {
+  return new Promise<DiffChoice>((resolve) => {
     const diff = Diff.diffLines(remoteContent || '', localContent || '');
 
     let leftLines = '';
@@ -69,16 +75,21 @@ export async function showDiffViewer(filename, localContent, remoteContent) {
 
     document.body.appendChild(overlay);
 
-    const cleanup = (choice) => {
+    const cleanup = (choice: DiffChoice) => {
       if (overlay.parentNode) {
         overlay.parentNode.removeChild(overlay);
       }
       resolve(choice);
     };
 
-    overlay.querySelector('#gh-diff-close').onclick = () => cleanup(null);
-    overlay.querySelector('#gh-diff-accept-remote').onclick = () => cleanup('remote');
-    overlay.querySelector('#gh-diff-accept-local').onclick = () => cleanup('local');
-    overlay.querySelector('#gh-diff-merge').onclick = () => cleanup('merge');
+    const bind = (id: string, choice: DiffChoice) => {
+      const el = overlay.querySelector<HTMLElement>(id);
+      if (el) el.onclick = () => cleanup(choice);
+    };
+
+    bind('#gh-diff-close', null);
+    bind('#gh-diff-accept-remote', 'remote');
+    bind('#gh-diff-accept-local', 'local');
+    bind('#gh-diff-merge', 'merge');
   });
 }

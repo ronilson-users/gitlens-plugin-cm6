@@ -17,6 +17,7 @@ export const FIELDS: Array<{
   { key: "diffTool",         label: "Ferramenta de diff",    type: "text" },
   { key: "excludeGlobs",     label: "Pastas fora do scan",   type: "text" },
   { key: "blameEnabled",     label: "Blame no editor",       type: "boolean" },
+  { key: "changeMarks",      label: "Marcas de mudança no editor", type: "boolean" },
   { key: "showBlameInline",  label: "Blame no fim da linha", type: "boolean" },
   {
     key: "blameGutterPosition",

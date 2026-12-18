@@ -38,7 +38,6 @@ import { Tile } from "./Tile";
 import { GitRepo } from "../core/git/gitRepo";
 import { createLoading } from "./Loading";
 import { notifyError } from "./notify";
-import { ICON_REFRESH } from "./icons";
 
 
 // ---------------------------------------------------------------------
@@ -297,10 +296,12 @@ export function mountStartGuideTile(
   tile.setContent(root);
 
   let disposed = false;
-  // Loads only the first time the tile becomes visible; after that,
-  // only via the refresh button. Never polls.
+  // Loads the first time the tile becomes visible. After that it reloads by
+  // itself only when the last check ended "unknown" (couldn't verify), the
+  // next time the tile becomes visible again. Never polls.
   let loadedOnce = false;
-  // Prevents races between reloads: if the user taps refresh twice,
+  let needsRetry = false;
+  // Prevents races between reloads: if two reloads overlap,
   // only the latest render may touch the DOM.
   let renderToken = 0;
   // Kept outside render: if it were inside, each reload would reset to
@@ -355,7 +356,7 @@ export function mountStartGuideTile(
     hint.className = "gl-guide__hint";
     hint.textContent =
       opts.state === null
-        ? "Couldn't verify right now. Tap refresh."
+        ? "Couldn't verify right now. Will retry when this tile is reopened."
         : opts.state
           ? opts.doneHint
           : opts.todoHint;
@@ -399,24 +400,19 @@ export function mountStartGuideTile(
     const checks = Object.values(state);
     const pending = checks.filter((c) => c === false).length;
     const unknown = checks.filter((c) => c === null).length;
+    needsRetry = unknown > 0;
     // `?` in the badge signals "there's something to re-verify" even
     // when no item is provably pending.
     tile.setBadge(pending > 0 ? String(pending) : unknown > 0 ? "?" : null);
 
-    // Header with progress + refresh
+    // Header with progress
     const header = document.createElement("div");
     header.className = "gl-guide__header";
     const done = checks.filter((c) => c === true).length;
     const progress = document.createElement("span");
     progress.className = "gl-guide__progress";
     progress.textContent = `${done}/${checks.length} completed`;
-    const refresh = document.createElement("button");
-    refresh.type = "button";
-    refresh.className = "gl-btn gl-guide__refresh";
-    refresh.setAttribute("aria-label", "Refresh");
-    refresh.innerHTML = ICON_REFRESH;
-    refresh.addEventListener("click", () => void reload());
-    header.append(progress, refresh);
+    header.append(progress);
     root.appendChild(header);
 
     // .gitignore (with template picker)
@@ -552,7 +548,7 @@ export function mountStartGuideTile(
   } else {
     observer = new IntersectionObserver((entries) => {
       const visible = entries[entries.length - 1]?.isIntersecting ?? false;
-      if (visible && !loadedOnce) {
+      if (visible && (!loadedOnce || needsRetry)) {
         loadedOnce = true;
         void reload();
       }

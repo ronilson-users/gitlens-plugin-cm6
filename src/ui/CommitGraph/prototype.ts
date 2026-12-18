@@ -5,6 +5,13 @@
 // graphLayout.ts. Se a cara estiver OK, o layout real só precisa
 // produzir essas strings.
 
+
+// eslint-disable-next-line no-warning-comments
+/** TODO
+ * NOTE CLAUDE verificar se tem uso
+ *
+ */
+
 export interface MockRow {
   commit: string;      // mensagem curta
   cells: string;       // "●─┐" etc, uma célula por lane
@@ -27,4 +34,5 @@ export const MOCK_LINEAR: MockRow[] = [
   { commit: "commit 3",   cells: "│", lane: 0, refs: [] },
   { commit: "commit 2",   cells: "│", lane: 0, refs: [] },
   { commit: "commit 1",   cells: "●", lane: 0, refs: [] },
-];
+// eslint-disable-next-line semi
+]

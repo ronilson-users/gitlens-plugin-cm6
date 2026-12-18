@@ -3,7 +3,7 @@
 // Monta uma linha: [refs] [células do graph] [mensagem] [meta]
 // A coluna do graph é uma faixa de células SVG, uma por lane.
 
-import { renderCell } from "./renderCell";
+import { renderCell } from "./RenderCell";
 
 export interface GraphRowData {
   commit: string;
@@ -76,4 +76,5 @@ export function renderRow(row: GraphRowData, laneColors: string[]): HTMLElement 
   el.appendChild(metaEl);
 
   return el;
+// eslint-disable-next-line eol-last
 }

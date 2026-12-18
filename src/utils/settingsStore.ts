@@ -1,5 +1,9 @@
 // src/utils/settingsStore.ts
-const acodeSettings = acode.require("settings");
+// A tipagem oficial só aceita chaves de ISettings; a nossa é própria do plugin.
+const acodeSettings = acode.require("settings") as unknown as {
+  get(key: string): Partial<GitlensConfig> | undefined;
+  update(settings: Record<string, unknown>): Promise<void>;
+};
 
 export type BlameGutterPosition = "left" | "inner" | "off";
 
@@ -15,6 +19,7 @@ export interface GitlensConfig {
   blameEnabled: boolean;
   showBlameInline: boolean;
   blameGutterPosition: BlameGutterPosition;
+  changeMarks: boolean;
   enableStatusBar: boolean;
   enableNotifications: boolean;
   diffTool: string;
@@ -33,6 +38,7 @@ const DEFAULTS: GitlensConfig = {
   blameEnabled: true,
   showBlameInline: true,
   blameGutterPosition: "left",
+  changeMarks: true,
   enableStatusBar: true,
   enableNotifications: true,
   diffTool: "native",

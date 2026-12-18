@@ -63,7 +63,7 @@ export interface GitlensPage {
 export function createGitlensPage(
 	getRepo: () => GitRepo | null,
 ): GitlensPage {
-	const pageFactory = acode.require("page") as AcodePageFactory;
+	const pageFactory = acode.require("page") as unknown as AcodePageFactory;
 	const actionStack = acode.require("actionStack") as ActionStack;
 
 	const backButton = tag("span", {

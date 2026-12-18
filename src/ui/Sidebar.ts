@@ -32,6 +32,7 @@ import {
   ICON_REMOTE,
   ICON_FILE_HISTORY,
   ICON_COMMIT_MERGE,
+  ICON_MERGE
   // os proximos
 } from "./icons";
 
@@ -203,27 +204,62 @@ export class Sidebar {
     return el;
   }
 
-  private renderNotARepo(dir: string): HTMLElement {
-    const wrapper = document.createElement("div");
-    wrapper.className = "gl-not-a-repo";
+//   private renderNotARepo(dir: string): HTMLElement {
+//     const wrapper = document.createElement("div");
+//     wrapper.className = "gl-not-a-repo";
 
-    wrapper.appendChild(
-      this.renderMessage(
-        "The current directory is not a Git repository.",
-        "warning",
-        ICON_WARNING,
-      ),
-    );
+//     wrapper.appendChild(
+//       this.renderMessage(
+//         "The current directory is not a Git repository.",
+//         "warning",
+//         ICON_WARNING,
+//       ),
+//     );
 
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "gl-btn gl-btn--secondary";
-    button.textContent = "Initialize repository";
-    button.addEventListener("click", () => this.handleInit(dir, button));
-    wrapper.appendChild(button);
+// const button = document.createElement("button");
+//  button.type = "button";
+//  button.className = "gl-btn gl-btn--secondary";
+//  button.textContent = "Initialize repository";
+//  button.addEventListener("click", () => this.handleInit(dir, button));
+//  wrapper.appendChild(button);
+//  return wrapper;
+//   }
 
-    return wrapper;
-  }
+private renderNotARepo(dir: string): HTMLElement {
+  const wrapper = document.createElement("div");
+  wrapper.className = "gl-not-a-repo";
+  wrapper.textContent = "The folder currently open doesn't have a Git repository.";
+  // 1. Ícone grande de merge no topo (novo)
+  const icon = document.createElement("div");
+  icon.className = "gl-not-a-repo__icon";
+  icon.innerHTML = ICON_BRANCH; // seu SVG de merge/branch
+  wrapper.appendChild(icon);
+
+  // 2. Mensagem (mantida)
+  // wrapper.appendChild(
+  //   this.renderMessage(
+  //     "The folder currently open doesn't have a Git repository.",
+  //     "warning",
+  //     ICON_WARNING,
+  //   ),
+  // );
+
+
+  // 3. Botão "Inicializar repositório" (mantido)
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "gl-btn gl-btn--secondary";
+  button.textContent = "Inicializar repositório";
+  button.addEventListener("click", () => this.handleInit(dir, button));
+  wrapper.appendChild(button);
+
+  //  TODO  ver depois aqui
+
+  // 4. Botão "Clonar repositório" já existe em outro lugar — NÃO recriar aqui
+  // (se ele for renderizado depois, apenas garanta que o wrapper tenha o layout em coluna)
+
+  return wrapper;
+}
 
   private async handleInit(
     dir: string,
@@ -427,6 +463,7 @@ export class Sidebar {
     tagsTile.setContent(createLoading("Loading tags..."));
     const tagsHandle = mountTagsTile(tagsTile, repo);
     this.cleanups.push(tagsHandle.unsubscribe);
+   
     /* TODO   */
     // Tags não recarrega sozinha depois de um commit (não existe
     // "tagging automático" aqui), mas registramos um reload defensivo
@@ -521,6 +558,8 @@ export class Sidebar {
     return wrapper;
   }
 
+
+  
   /**
    * Desmonta tudo que foi montado em renderReady: subscriptions,
    * watchers e callbacks. Chamado antes de reconstruir a UI (mudou

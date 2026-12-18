@@ -75,7 +75,10 @@ export function renderCommitItem(
   if (commitTags.length > 0) {
     const tagBadge = document.createElement("span");
     tagBadge.className = "gl-commit-item__tag";
-    const shown = commitTags.slice(0, 2).map((t) => t.name).join(", ");
+    const shown = commitTags
+      .slice(0, 2)
+      .map((t) => t.name)
+      .join(", ");
     const extra = commitTags.length > 2 ? ` +${commitTags.length - 2}` : "";
     tagBadge.textContent = `🏷 ${shown}${extra}`;
     tagBadge.title = commitTags.map((t) => t.name).join("\n");
@@ -100,8 +103,8 @@ export function renderCommitEmpty(message: string): HTMLLIElement {
 
 async function copyToClipboard(text: string): Promise<boolean> {
   try {
-    // @ts-expect-error — acode global pode não estar tipado em todo setup
-    const clipboard = window.acode?.require?.("clipboard");
+    const clipboard = (window as any).acode?.require?.("clipboard") as
+      { copy?: (text: string) => Promise<void> | void } | undefined;
     if (clipboard?.copy) {
       await clipboard.copy(text);
       return true;
@@ -118,6 +121,8 @@ async function copyToClipboard(text: string): Promise<boolean> {
     return false;
   }
 }
+
+
 
 /**
  * Formata timestamp Unix (segundos) como tempo relativo curto em pt-BR.

@@ -6,9 +6,13 @@
 
 const W = 16; // largura de uma lane em px
 const H = 28; // altura de uma linha em px
-const R = 4;  // raio do círculo do commit
+const R = 4; // raio do círculo do commit
 
-export function renderCell(char: string, laneIndex: number, color: string): SVGElement {
+export function renderCell(
+  char: string,
+  laneIndex: number,
+  color: string,
+): SVGElement {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("width", String(W));
   svg.setAttribute("height", String(H));
@@ -117,4 +121,6 @@ export function renderCell(char: string, laneIndex: number, color: string): SVGE
   }
 
   return svg;
+
+  // eslint-disable-next-line eol-last
 }

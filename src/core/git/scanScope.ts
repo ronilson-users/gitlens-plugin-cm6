@@ -26,6 +26,7 @@ export function parseExcludedDirs(raw: string): string[] {
     out.add(name);
   }
   return [...out];
+// eslint-disable-next-line semi
 }
 
 /** Primeiro segmento de cada caminho: ["src/a.ts", "x.md"] -> ["src", "x.md"]. */
@@ -36,6 +37,7 @@ export function topLevelNames(paths: Iterable<string>): string[] {
     if (first) out.add(first);
   }
   return [...out];
+// eslint-disable-next-line semi
 }
 
 /**

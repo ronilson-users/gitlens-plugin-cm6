@@ -818,7 +818,9 @@ export class GitRepo {
       if (!options.message) {
         throw new Error("Annotated tag requires a message.");
       }
-      await git.tag({
+      // git.tag() só cria o ref (lightweight) e ignora mensagem/autor;
+      // tag anotada precisa de annotatedTag().
+      await git.annotatedTag({
         fs: this.fs,
         dir: this.dir,
         ref: options.name, // nome da tag (a API do git chama isso de "ref")

@@ -1,3 +1,4 @@
+// src/utils/setupGitEnv.ts
 // /**
 //  * @file Configura o ambiente global necessário para o isomorphic-git no navegador
 //  * @module setupGitEnv

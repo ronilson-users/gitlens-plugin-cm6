@@ -43,6 +43,7 @@ export class Tile {
     this.headerEl.type = "button";
     this.headerEl.className = "gl-tile__header";
     this.headerEl.setAttribute("aria-expanded", String(this.isOpen));
+    // eslint-disable-next-line max-len
     this.headerEl.setAttribute("aria-controls", `gl-tile-body-${Math.random().toString(36).slice(2, 9)}`);
 
     this.chevronEl = document.createElement("span");
@@ -74,7 +75,7 @@ export class Tile {
 
     this.bodyEl = document.createElement("div");
     this.bodyEl.className = "gl-tile__body";
-    this.bodyEl.id = this.headerEl.getAttribute("aria-controls") || undefined;
+    this.bodyEl.id = this.headerEl.getAttribute("aria-controls") ?? "";
     this.bodyEl.style.display = this.isOpen ? "" : "none";
 
     this.element.append(this.headerEl, this.bodyEl);

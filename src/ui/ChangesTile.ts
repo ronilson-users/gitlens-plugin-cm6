@@ -53,6 +53,7 @@ import { notifyGitError } from "./notify";
 import { getStatusSymbolAndColor } from "./StatusMap";
 import { ICON_TRASH } from "./icons";
 import pathUtil from "../Fs/path";
+import { setOpenIntent } from "../core/diffmarks/openIntent";
 
 export interface ChangesTilesHandle {
   unsubscribe: () => void;
@@ -90,6 +91,7 @@ function splitPath(filepath: string): { dir: string; base: string } {
 async function openChangedFile(
   repo: GitRepo,
   row: RawFileStatus,
+  mode: "unstaged" | "staged",
 ): Promise<void> {
   if (row.workdir === 0) {
     // Arquivo staged pra remoção / já apagado do disco — não há o que abrir.
@@ -106,6 +108,11 @@ async function openChangedFile(
     return;
   }
 
+  // Recado para as marcas de mudança do editor: vindo de "Changes" compara com o
+  // index (o que falta dar stage); vindo de "Staged", com o HEAD. Elas também
+  // pulam para a primeira mudança ao abrir.
+  setOpenIntent(row.filepath, mode === "staged" ? "head" : "index");
+
   // Já aberto numa aba? Só troca pra ela — não relê nada.
   const existing = editorManager.getFile(uri, "uri");
   if (existing) {
@@ -114,7 +121,7 @@ async function openChangedFile(
   }
 
   try {
-    const text = await acode.fsOperation(uri).readFile("utf8");
+    const text = await acode.fsOperation(uri).readFile("utf-8");
     const { base } = splitPath(row.filepath);
     acode.newEditorFile(base, { uri, text, render: true });
   } catch (err) {
@@ -481,7 +488,7 @@ const reloadOne = async (filepath: string): Promise<void> => {
     item.setAttribute("role", "button");
     item.tabIndex = 0;
 
-    const openThis = () => void openChangedFile(repo, row);
+    const openThis = () => void openChangedFile(repo, row, mode);
     item.addEventListener("click", openThis);
     item.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {

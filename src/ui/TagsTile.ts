@@ -31,7 +31,7 @@ export interface TagsTileHandle {
   reload: () => Promise<void>;
 }
 
-export function mountTagsTile(
+  export function mountTagsTile(
   tile: Tile,
   repo: GitRepo,
 ): TagsTileHandle {
@@ -46,13 +46,6 @@ export function mountTagsTile(
   countEl.className = "gl-tags-toolbar__count";
   countEl.textContent = "—";
 
-  const refreshBtn = document.createElement("button");
-  refreshBtn.type = "button";
-  refreshBtn.className = "gl-tags-toolbar__btn";
-  refreshBtn.title = "Recarregar tags";
-  refreshBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6"/><path d="M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>`;
-  refreshBtn.addEventListener("click", () => void reload());
-
   const newTagBtn = document.createElement("button");
   newTagBtn.type = "button";
   newTagBtn.className = "gl-tags-toolbar__btn";
@@ -62,7 +55,7 @@ export function mountTagsTile(
   newTagBtn.setAttribute("aria-expanded", "false");
   newTagBtn.addEventListener("click", () => toggleForm());
 
-  toolbar.append(countEl, newTagBtn, refreshBtn);
+  toolbar.append(countEl, newTagBtn);
 
   // ---- Formulário "Nova tag" (escondido por padrão) ----------------
   // Mesmo padrão de validação/busy do CommitTile: valida antes de

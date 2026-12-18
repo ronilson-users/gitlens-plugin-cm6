@@ -13,6 +13,7 @@ import { BlameController, type BlameAppearance } from "./ui/BlameGutter";
 import { ChangeController } from "./ui/ChangeGutter";
 import { RepoWatcher } from "./core/watchers/RepoWatcher";
 import { setExcludedDirsProvider } from "./core/git/gitRepo";
+import { registerGitlensMcpTools } from "./utils/mcpTools";
 import "./css/main.scss";
 
 // -----------------------------------------------
@@ -41,6 +42,7 @@ interface Commands {
   };
 }
 
+
 const GITLENS_OPEN_PAGE_COMMAND = "gitlens.openPage";
 
 // -----------------------------------------------------------------
@@ -64,12 +66,12 @@ interface NativeSettingItem {
   /** Texto do diálogo: o Acode espera a mensagem, não um boolean. */
   prompt?: string;
   promptType?: "text" | "number" | "email" | "password" | "tel" | "url";
-  promptOptions?: {
-    match?: RegExp;
-    required?: boolean;
-    placeholder?: string;
-    test?: (value: unknown) => boolean;
-  };
+  promptOptions?: ReadonlyArray<{
+    match: RegExp;
+    required: boolean;
+    placeholder: string;
+    test: (value: unknown) => boolean;
+  }>;
 }
 
 const TOKEN_KEYS = new Set<TokenKey>(["githubToken", "gitlabToken"]);
@@ -105,6 +107,9 @@ class GitlensPlugin {
   /** cleanup do comando de checkout via palette */
   private cleanupCheckoutCommand: (() => void) | null = null;
 
+  /** cleanup das ferramentas expostas ao Claude (plugin Claude MCP Bridge) */
+  private cleanupMcpTools: (() => void) | null = null;
+
   constructor() {
     // Nada a fazer aqui: settingsStore.getAll() já mescla DEFAULTS.
   }
@@ -134,6 +139,11 @@ class GitlensPlugin {
     setExcludedDirsProvider(() => settingsStore.get("excludeGlobs"));
     this.applyBlameSettings();
     this.applyChangeSettings();
+
+    // Ferramentas de leitura para o Claude (no-op se o bridge não existir).
+    this.cleanupMcpTools = registerGitlensMcpTools(
+      () => this.getBlameRepo()?.dir ?? null,
+    );
   }
 
   // ==========================================================
@@ -141,7 +151,10 @@ class GitlensPlugin {
   // ==========================================================
   private registerCommands(): void {
     this.gitlensPage = createGitlensPage(() => this.getActiveRepo());
-
+   
+    /** NOTE
+      *  Avaliar  atalho conflito com outros plugin
+      */
     const commands = acode.require("commands") as unknown as Commands;
     commands.addCommand({
       name: GITLENS_OPEN_PAGE_COMMAND,
@@ -173,6 +186,11 @@ class GitlensPlugin {
         return true;
       },
     });
+    
+    /**
+     * NOTE
+     * nao usar o toast pra messagem 
+     */
     commands.addCommand({
       name: "gitlens.blameDiagnose",
       description: "GitLens: Blame Diagnose",
@@ -237,7 +255,7 @@ class GitlensPlugin {
       getItems: async () => {
         const repo = this.getActiveRepo();
         if (!repo) {
-          window.toast?.("Nenhum repositório Git ativo", 2500);
+          window.toast?.("No active Git", 2500);
           return [];
         }
         return repo.listBranches();
@@ -374,7 +392,7 @@ class GitlensPlugin {
         return {
           key: field.key,
           text: field.label,
-          prpmpt: field.label,
+          prompt: field.label,
           promptType: "password",
           value: "",
           valueText: () => (hasValue ? "•".repeat(8) : "Não definido"),
@@ -449,6 +467,9 @@ class GitlensPlugin {
 
     this.cleanupCheckoutCommand?.();
     this.cleanupCheckoutCommand = null;
+
+    this.cleanupMcpTools?.();
+    this.cleanupMcpTools = null;
 
     this.gitlensPage?.close();
     this.gitlensPage = null;

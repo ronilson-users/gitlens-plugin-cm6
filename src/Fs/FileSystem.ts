@@ -3,7 +3,7 @@ import { PromiseFs } from "./PromiseFs";
 import once from "just-once";
 
 export interface ReadFileOptions {
-  encoding?: 'utf8'
+  encoding?: "utf8"
 }
 
 export interface WriteFileOptions {

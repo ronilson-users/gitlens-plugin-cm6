@@ -1,8 +1,32 @@
 /* HELPERS — utilidades pontuais */
 
 .gl-not-a-repo {
-  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 32px 24px;
   text-align: center;
+  height: 100%;
+}
+
+.gl-not-a-repo__icon {
+  width: 15px;
+  height: 15px;
+  color: #4a4f57;
+  opacity: 0.7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+
+.gl-not-a-repo__icon svg {
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+  stroke: currentColor;
 }
 
 /* LineHistoryTile — contexto da linha + preview do conteúdo */

@@ -1,10 +1,11 @@
-
+//src/Fs/PromiseFs.ts
+import { Buffer } from "buffer";
 import * as FileSystem from "./FileSystem";
-import pathUtil from './path';
-import { EEXIST, ENOENT, ENOTDIR } from '../utils/error';
+import pathUtil from "./path";
+import { EEXIST, ENOENT, ENOTDIR } from "../utils/error";
 
 
-const rawFileSystem = acode.require('fsOperation');
+const rawFileSystem = acode.require("fsOperation");
 
 /**
  * Liga o log verboso de cada chamada de fs (path/uri/resultado por
@@ -16,7 +17,7 @@ const rawFileSystem = acode.require('fsOperation');
  */
 function isFsDebugEnabled(): boolean {
   try {
-    return localStorage.getItem('GitLensAcode_DebugFs') === '1';
+    return localStorage.getItem("GitLensAcode_DebugFs") === "1";
   } catch {
     return false;
   }
@@ -114,12 +115,13 @@ function cleanParamsFilepathOpts(
   }
 
   return [filepath, opts as FileOptions, ...rest];
-}
+};
 
 function cleanParamsFilepathDataOpts(
   filepath: string,
   data: any,
   opts?: FileOptions | string | Function,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   ...rest: any[]
 ): [string, any, FileOptions, ...any[]] {
 
@@ -136,7 +138,7 @@ function cleanParamsFilepathDataOpts(
   }
 
   return [filepath, data, opts as FileOptions, ...rest];
-}
+};
 
 function cleanParamsFilepathFilepath(
   oldFilepath: string,
@@ -148,7 +150,7 @@ function cleanParamsFilepathFilepath(
     pathUtil.normalize(newFilepath),
     ...rest
   ];
-}
+};
 
 /** Último mtime inventado para arquivos sem data (ver abaixo). */
 let unknownMtime = 0;
@@ -162,7 +164,7 @@ function convertAcodeToGitStat(acodeStat: FileSystem.AcodeStat): FileSystem.Stat
   // timestamps durante o checkout, escrevendo o .git/index) chama
   // `.valueOf()` em cima desse valor — em `undefined`, estoura.
   // Fallback pra 0 (epoch) garante que é sempre um number de verdade.
-  
+
   // Alguns provedores SAF usam `length`/`lastModified`, ou não informam nada.
   const raw = acodeStat as FileSystem.AcodeStat & {
     length?: number;
@@ -179,7 +181,7 @@ function convertAcodeToGitStat(acodeStat: FileSystem.AcodeStat): FileSystem.Stat
   }
 
   return {
-    type: acodeStat.isDirectory ? 'dir' : 'file',
+    type: acodeStat.isDirectory ? "dir" : "file",
     mode: 0o666, // Default mode 0o777
     size,
     ino: 0, // Acode stat doesn't provide inode
@@ -210,11 +212,12 @@ function normalizeError(err: unknown, caller: string): Error & { caller?: string
 }
 
 function encode(data: string): Uint8Array<ArrayBuffer> {
-  return new Uint8Array(Buffer.from(data, 'utf8'));
+  return new Uint8Array(Buffer.from(data, "utf8"));
 }
 
-function decode(data: ArrayBuffer) {
-  return Buffer.from(data).toString('utf8');
+function decode(data: ArrayBuffer | Uint8Array) {
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+  return Buffer.from(bytes).toString("utf8");
 }
 
 // TODO: remake it better
@@ -248,20 +251,20 @@ export class PromiseFs implements FileSystem.FsClientPromise {
       //  console.error(`[PromiseFs._wrap] ${fn.name}() propagou erro:`, err);
         throw err;
       } finally { }
-    };
+    }
   }
 
   async readFile(
     path: string,
     options?: FileSystem.ReadFileOptions | string
   ): Promise<Uint8Array | string> {
-    const encoding = typeof options == 'string' ? options : options?.encoding;
-    if (encoding && encoding != 'utf8') {
+    const encoding = typeof options === "string" ? options : options?.encoding;
+    if (encoding && encoding !== "utf8") {
       throw new Error('Only "utf8" encoding is supported in readFile');
     }
 
     let data: Uint8Array;
-    let stat: FileSystem.AcodeStat | null = null;
+    let stat: (FileSystem.AcodeStat & { exists: boolean }) | null = null;
 
     debugLog(`[PromiseFs.readFile] path="${path}" encoding="${encoding}"`);
 
@@ -285,13 +288,13 @@ export class PromiseFs implements FileSystem.FsClientPromise {
       debugLog(`[PromiseFs.readFile] sucesso, ${data.byteLength} bytes lidos`);
     } catch (err) {
     //  console.error(`[PromiseFs.readFile] falhou para path="${path}":`, err);
-      if (typeof err == 'string' && err.includes('EISDIR')) {
+      if (typeof err === "string" && err.includes("EISDIR")) {
         throw new ENOENT(path);
       }
       throw err;
     }
 
-    if (encoding === 'utf8') {
+    if (encoding === "utf8") {
       return decode(data);
     } else {
       data.toString = () => decode(data);
@@ -305,7 +308,7 @@ export class PromiseFs implements FileSystem.FsClientPromise {
     data: Uint8Array | string,
     options?: FileSystem.WriteFileOptions | string
   ): Promise<void> {
-    if (typeof data === 'string') {
+    if (typeof data === "string") {
       data = encode(data);
     }
 
@@ -326,7 +329,7 @@ export class PromiseFs implements FileSystem.FsClientPromise {
         // gera um dirname truncado e um "filename" cheio de lixo, e a
         // chamada nativa correspondente trava a IPC pra sempre (era a causa
         // do "Trocando para master..." nunca terminar).
-        await this.createFile(path)
+        await this.createFile(path);
       }
       // `data.buffer` é o ArrayBuffer INTEIRO por trás da view. Se `data`
       // for um subarray/slice (byteOffset != 0 ou menor que o buffer),
@@ -401,7 +404,7 @@ export class PromiseFs implements FileSystem.FsClientPromise {
       return result;
     } catch (error) {
       console.error(`[PromiseFs.mkdir] falhou em dirnameUri="${dirnameUri}" basename="${basename}":`, error);
-      if (typeof error === 'string' && error.includes('java.io.FileNotFoundException')) {
+      if (typeof error === "string" && error.includes("java.io.FileNotFoundException")) {
         throw new ENOENT();
       }
       throw error;
@@ -530,7 +533,7 @@ export class PromiseFs implements FileSystem.FsClientPromise {
     const dirnameUri = pathUtil.pathToUri(dirnamePath);
     debugLog(`[PromiseFs.createFile] path="${path}" dirnamePath="${dirnamePath}" dirnameUri="${dirnameUri}" filename="${filename}"`);
     try {
-      const result = await fileSystem(dirnameUri).createFile(filename, '');
+      const result = await fileSystem(dirnameUri).createFile(filename, "");
       debugLog(`[PromiseFs.createFile] sucesso, result=`, result);
       return result;
     } catch (err) {
