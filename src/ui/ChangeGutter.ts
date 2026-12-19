@@ -36,6 +36,8 @@ import type { BaseOids } from "../core/diffmarks/baseSource";
 import { takeOpenIntent } from "../core/diffmarks/openIntent";
 import type { DiffBase } from "../core/diffmarks/openIntent";
 import { toRepoRelativeFilepath } from "../utils/repoPath";
+import { GitRepo } from "../core/git/gitRepo";
+import { createAvatar, createSheetHead } from "./avatar";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type CMView = any;
@@ -512,7 +514,9 @@ export class ChangeController {
     title.textContent = this.describe(h);
     const meta = document.createElement("p");
     meta.textContent = `Comparando com ${m.base === "index" ? "o index (falta dar stage)" : "o HEAD (não commitado)"}`;
-    sheet.append(title, meta);
+    const head = createSheetHead(title, meta);
+    sheet.append(head);
+    void this.showAuthor(head);
 
     if (h.oldEnd > h.oldStart) {
       const old = m.baseLines.slice(h.oldStart, h.oldEnd);
@@ -558,6 +562,20 @@ export class ChangeController {
   private closeSheet(): void {
     this.sheetEl?.remove();
     this.sheetEl = null;
+  }
+
+  /** Autor das mudanças ainda não commitadas = user.name/user.email do repo. */
+  private async showAuthor(head: HTMLElement): Promise<void> {
+    const repo = this.getRepo();
+    if (!repo) return;
+    try {
+      const author = await new GitRepo(repo.dir).getAuthor();
+      if (author && head.isConnected) {
+        head.prepend(createAvatar(author.name, author.email));
+      }
+    } catch {
+      /* sem autor configurado: o card segue sem foto */
+    }
   }
 
   /** Devolve o trecho ao que está na base. É uma edição comum: o desfazer do editor volta. */

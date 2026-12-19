@@ -20,6 +20,7 @@ export interface GitlensConfig {
   showBlameInline: boolean;
   blameGutterPosition: BlameGutterPosition;
   changeMarks: boolean;
+  showAvatarPhotos: boolean;
   enableStatusBar: boolean;
   enableNotifications: boolean;
   diffTool: string;
@@ -39,6 +40,7 @@ const DEFAULTS: GitlensConfig = {
   showBlameInline: true,
   blameGutterPosition: "left",
   changeMarks: true,
+  showAvatarPhotos: true,
   enableStatusBar: true,
   enableNotifications: true,
   diffTool: "native",

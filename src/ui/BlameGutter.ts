@@ -28,6 +28,7 @@ import {
 } from "../core/blame/format";
 import { toRepoRelativeFilepath } from "../utils/repoPath";
 import { placePill } from "../core/blame/pillPlacement";
+import { createAvatar, createSheetHead } from "./avatar";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type CMView = any;
@@ -511,7 +512,9 @@ export class BlameController {
       meta.textContent = `Linhas ${block.start + 1}–${block.end}`;
       body.hidden = true;
     }
-    sheet.append(title, meta, body);
+    const head = createSheetHead(title, meta);
+    if (commit) head.prepend(createAvatar(commit.authorName, commit.authorEmail));
+    sheet.append(head, body);
 
     if (res.truncated) {
       const note = document.createElement("p");
@@ -529,11 +532,11 @@ export class BlameController {
       return b;
     };
     row.append(
-      mk("‹ Next", () => {
+      mk("‹ Previous", () => {
         this.closeSheet();
         this.jumpBlock(-1);
       }),
-      mk("Previous ›", () => {
+      mk("Next ›", () => {
         this.closeSheet();
         this.jumpBlock(1);
       }),

@@ -11,10 +11,12 @@ import { registerPaletteCommand } from "./utils/paletteCommand";
 import { notifyGitError } from "./ui/notify"; // ajuste o path se necessário
 import { BlameController, type BlameAppearance } from "./ui/BlameGutter";
 import { ChangeController } from "./ui/ChangeGutter";
+import { setAvatarPhotosProvider } from "./ui/avatar";
 import { RepoWatcher } from "./core/watchers/RepoWatcher";
 import { setExcludedDirsProvider } from "./core/git/gitRepo";
 import { registerGitlensMcpTools } from "./utils/mcpTools";
 import "./css/main.scss";
+
 
 // -----------------------------------------------
 // Tipagem mínima da API `commands` do Acode (Utilities > Commands).
@@ -51,7 +53,6 @@ const GITLENS_OPEN_PAGE_COMMAND = "gitlens.openPage";
 // Configurações > Plugins > este plugin.
 // Referência: https://docs.acode.app/docs/global-apis/acode#settings-object
 // -----------------------------------------------------------------
-
 
 interface NativeSettingItem {
   key: string;
@@ -137,6 +138,7 @@ class GitlensPlugin {
 
     // "Pastas fora do scan": lida a cada status(), então vale já no próximo reload.
     setExcludedDirsProvider(() => settingsStore.get("excludeGlobs"));
+    setAvatarPhotosProvider(() => settingsStore.get("showAvatarPhotos"));
     this.applyBlameSettings();
     this.applyChangeSettings();
 
@@ -491,6 +493,7 @@ if (window.acode) {
     acodePlugin.setting,
   );
 
+  
   acode.setPluginUnmount(plugin.id, () => {
     void acodePlugin.destroy();
   });

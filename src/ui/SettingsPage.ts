@@ -29,6 +29,7 @@ export const FIELDS: Array<{
       ["off", "Ocultas"],
     ],
   },
+  { key: "showAvatarPhotos", label: "Author photos (Gravatar / GitHub)", type: "boolean" },
   { key: "enableStatusBar",  label: "Status bar",            type: "boolean" },
   { key: "enableNotifications", label: "Notificações",       type: "boolean" },
   { key: "githubToken",      label: "Token do GitHub",       type: "password" },

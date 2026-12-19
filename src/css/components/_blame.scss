@@ -87,6 +87,17 @@
     font-size: 14px;
   }
 
+  .gl-sheet-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .gl-sheet-text {
+    flex: 1;
+    min-width: 0;
+  }
+
   p {
     margin: 2px 0;
     opacity: 0.85;
@@ -111,4 +122,23 @@
     color: inherit;
     font: inherit;
   }
+}
+
+// ---------------------------------------------------------------
+// Avatar do autor (src/ui/avatar.ts): iniciais até a foto carregar
+// ---------------------------------------------------------------
+
+.gl-avatar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  color: #fff;
+  font: #{600} #{14px}/#{1} sans-serif;
+  user-select: none;
 }
