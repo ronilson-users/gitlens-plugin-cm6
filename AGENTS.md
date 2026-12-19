@@ -5,6 +5,8 @@ Leia o `CLAUDE.md` desta pasta antes de qualquer alteração: stack, estrutura, 
 
 ## Plugin Gitlens Acode
 
+Para expor ferramentas deste (ou de outro) plugin ao Claude via `acode.require("mcp").registerTool`, leia o `MCP_TOOLS.md` e reutilize `src/utils/mcpBridge.ts`.
+
 ## Comandos
 - `npm run dev`: servidor com reload
 - `npx tsc --noEmit`: checagem de tipos (rodar antes de concluir)
