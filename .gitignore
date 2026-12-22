@@ -33,8 +33,7 @@ plugin.zip
 setup-commitizen.sh
 github-sync.sh
 .gitkeep
-
-dist/
+dist/main.js
 pack-zip.js
 .claude/
 .agents/
