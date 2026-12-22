@@ -402,6 +402,13 @@ private renderNotARepo(dir: string): HTMLElement {
     this.changesHandle = changesHandle;
     this.cleanups.push(changesHandle.unsubscribe);
 
+    // `*` na StatusBar: reaproveita o resultado da tile Changes.
+    const bar = this.statusBarHandle;
+    bar?.setDirty(changesHandle.dirtyStore.get());
+    this.cleanups.push(
+      changesHandle.dirtyStore.subscribe((dirty) => bar?.setDirty(dirty)),
+    );
+
     // ---------------------------------------------------------------
     // Author (antes do Commit — fornece isConfigured())
     // ---------------------------------------------------------------

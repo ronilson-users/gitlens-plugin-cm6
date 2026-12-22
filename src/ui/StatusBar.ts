@@ -13,6 +13,7 @@ export interface StatusBarHandle {
   element: HTMLElement;
   setStatus: (message: string, variant?: StatusVariant) => void;
   showSync: (state: SyncState) => void;
+  setDirty: (dirty: boolean) => void;
 }
 
 const VARIANT_COLORS: Record<StatusVariant, string> = {
@@ -67,17 +68,33 @@ export function mountStatusBar(): StatusBarHandle {
   text.className = "gl-statusbar__text";
   bar.appendChild(text);
 
+  let sync: SyncState | null = null;
+  let dirty = false;
+
+  function renderSync(): void {
+    if (!sync) return;
+    text.style.color = VARIANT_COLORS.info;
+    text.replaceChildren(item(`${sync.label}${dirty ? "*" : ""}`, ICON_BRANCH));
+    const indicator = syncItem(sync.sync);
+    if (indicator) text.appendChild(indicator);
+  }
+
   function setStatus(message: string, variant: StatusVariant = "info"): void {
+    // Mensagem de estado substitui a branch; o `*` não pode redesenhar por cima.
+    sync = null;
     text.textContent = message;
     text.style.color = VARIANT_COLORS[variant] ?? VARIANT_COLORS.info;
   }
 
   function showSync(state: SyncState): void {
-    text.style.color = VARIANT_COLORS.info;
-    text.replaceChildren(item(state.label, ICON_BRANCH));
-    const sync = syncItem(state.sync);
-    if (sync) text.appendChild(sync);
+    sync = state;
+    renderSync();
   }
 
-  return { element: bar, setStatus, showSync };
+  function setDirty(value: boolean): void {
+    dirty = value;
+    renderSync();
+  }
+
+  return { element: bar, setStatus, showSync, setDirty };
 }

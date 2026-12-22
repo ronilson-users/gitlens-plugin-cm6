@@ -59,6 +59,8 @@ export interface ChangesTilesHandle {
   unsubscribe: () => void;
   /** Estado atual dos arquivos staged. CommitTile consome pra badge/botão. */
   stagedStore: Store<RawFileStatus[]>;
+  /** Há mudanças pendentes? A StatusBar usa pro `*`, sem outro statusMatrix. */
+  dirtyStore: Store<boolean>;
   /** Refaz git.status() na árvore inteira e repopula as duas tiles. Chamar após commit. */
   reload: () => Promise<void>;
 }
@@ -137,6 +139,7 @@ export function mountChangesTiles(
   headWatcher?: HeadWatcher | null,
 ): ChangesTilesHandle {
   const stagedStore = new Store<RawFileStatus[]>([]);
+  const dirtyStore = new Store<boolean>(false);
 
   let cache: RawFileStatus[] = [];
 
@@ -272,6 +275,7 @@ export function mountChangesTiles(
     changesTile.setContent(sections.unstaged.wrapper);
     stagedTile.setContent(sections.staged.wrapper);
     stagedStore.set(cache.filter((r) => r.staged));
+    dirtyStore.set(cache.length > 0);
   }
 
   /** Aplica o resultado de statusOne() no cache + nas duas seções, cirurgicamente. */
@@ -293,6 +297,7 @@ export function mountChangesTiles(
     }
 
     stagedStore.set(cache.filter((r) => r.staged));
+    dirtyStore.set(cache.length > 0);
     // add/reset do próprio plugin já está na tela: não recarrega tudo.
     void headWatcher?.resyncIndex();
   }
@@ -648,7 +653,7 @@ const reloadOne = async (filepath: string): Promise<void> => {
     }
   }
 
-  return { unsubscribe, stagedStore, reload };
+  return { unsubscribe, stagedStore, dirtyStore, reload };
 }
 
 function renderError(err: unknown, onRetry: () => void): HTMLElement {
