@@ -402,6 +402,21 @@ private renderNotARepo(dir: string): HTMLElement {
     this.changesHandle = changesHandle;
     this.cleanups.push(changesHandle.unsubscribe);
 
+    // Tocar no rodapé abre a tile Changes. O rodapé sobrevive às
+    // remontagens, por isso usamos onclick (não acumula listeners).
+    const barEl = this.statusBarHandle?.element;
+    if (barEl) {
+      barEl.style.cursor = "pointer";
+      barEl.onclick = () => {
+        changesTile.toggle(true);
+        changesTile.element.scrollIntoView({ block: "nearest" });
+      };
+      this.cleanups.push(() => {
+        barEl.style.cursor = "";
+        barEl.onclick = null;
+      });
+    }
+
     // `*` na StatusBar: reaproveita o resultado da tile Changes.
     const bar = this.statusBarHandle;
     bar?.setDirty(changesHandle.dirtyStore.get());
