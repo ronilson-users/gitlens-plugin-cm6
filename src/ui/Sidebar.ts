@@ -17,6 +17,7 @@ import { mountRemoteTile } from "./RemoteTile";
 import { mountStashesTile } from "./StashesTile";
 import { mountStartGuideTile } from "./StartGuideTile";
 import { mountWorktreeTile } from "./WorktreeTile";
+import { mountContributorsTile } from "./ContributorsTile";
 
 import {
   ICON_START_GUIDE,
@@ -520,18 +521,24 @@ private renderNotARepo(dir: string): HTMLElement {
     wrapper.appendChild(worktreeTile.element);
     this.cleanups.push(mountWorktreeTile(worktreeTile, repo).unsubscribe);
 
+    //  ---------------------------------------------------------------
+    //  Contributors (somente leitura)
+    //  ---------------------------------------------------------------
+    const contributorsTile = new Tile({
+      title: "Contributors",
+      defaultOpen: false,
+      icon: ICON_AUTHOR,
+      accentColor: "var(--accent-color)",
+      highlightOpen: true,
+    });
+    wrapper.appendChild(contributorsTile.element);
+    this.cleanups.push(mountContributorsTile(contributorsTile, repo).unsubscribe);
+
     // ---------------------------------------------------------------
     ///  Placeholders Nunca remover sempre deixar um — próximas sessões)
     // ---------------------------------------------------------------
     const placeholderTiles: TileOptions[] = [
      
-      {
-        title: "Contributors",
-        defaultOpen: false,
-        icon: ICON_AUTHOR,
-        accentColor: "var(--git-ignored)",
-        highlightOpen: true,
-      },
       {
         title: "Repositories",
         defaultOpen: false,

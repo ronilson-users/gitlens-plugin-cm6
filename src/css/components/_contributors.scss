@@ -1,0 +1,40 @@
+/* ============================================================
+   CONTRIBUTORS — lista somente leitura
+   ============================================================ */
+.gl-contributors__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.gl-contributors__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--border-color);
+
+  .gl-avatar {
+    flex-shrink: 0;
+  }
+}
+
+.gl-contributors__text {
+  min-width: 0;
+}
+
+.gl-contributors__name {
+  color: var(--text-primary);
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.gl-contributors__meta,
+.gl-contributors__hint {
+  color: var(--text-secondary);
+}
+
+.gl-contributors__hint {
+  padding: 6px 2px;
+  overflow-wrap: anywhere;
+}
