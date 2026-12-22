@@ -1,6 +1,6 @@
-// ui/GitlensPage.ts
+// ui/CommitsGraphPage.ts
 //
-// Página nativa do Acode (Editor Components > Page) usada pelo plugin
+// Página "Commits Graph" (Editor Components > Page do Acode), usada pelo plugin
 // GitLens para mostrar conteúdo fora da sidebar — log completo, detalhes
 // de um commit, diff em tela cheia, etc.
 //
@@ -47,9 +47,9 @@ interface ActionStack {
 	pop(): void;
 }
 
-const ACTION_STACK_ID = "gitlens-page";
+const ACTION_STACK_ID = "commits-graph-page";
 
-export interface GitlensPage {
+export interface CommitsGraphPage {
 	page: AcodePage;
 	open: () => void;
 	close: () => void;
@@ -62,9 +62,9 @@ export interface GitlensPage {
  */
    // corrigido botao voltar
 
-export function createGitlensPage(
+export function createCommitsGraphPage(
   getRepo: () => GitRepo | null,
-): GitlensPage {
+): CommitsGraphPage {
   const pageFactory = acode.require("page") as unknown as AcodePageFactory;
   const actionStack = acode.require("actionStack") as ActionStack;
 
@@ -77,9 +77,9 @@ export function createGitlensPage(
     onclick: () => close(), // <-- era settingsPage.hide()
   });
 
-  acodePage = pageFactory("GitLens", { lead: backButton });
+  acodePage = pageFactory("Commits Graph", { lead: backButton });
 
-  const body = tag("div", { className: "gitlens-page__body scroll" });
+  const body = tag("div", { className: "commits-graph-page__body scroll" });
   body.style.cssText = "height:100%;overflow-y:auto;";
   acodePage.appendBody(body);
   const graph = createCommitGraphView(body);

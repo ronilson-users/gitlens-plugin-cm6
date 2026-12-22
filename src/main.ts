@@ -1,7 +1,7 @@
 // main.ts
 import plugin from "../plugin.json";
 import { Sidebar } from "./ui/Sidebar";
-import { createGitlensPage, type GitlensPage } from "./ui/GitlensPage";
+import { createCommitsGraphPage, type CommitsGraphPage } from "./ui/CommitsGraphPage";
 import { FIELDS } from "./ui/SettingsPage";
 import { settingsStore, type GitlensConfig } from "./utils/settingsStore";
 import { saveToken, type TokenKey } from "./utils/tokenStore";
@@ -85,7 +85,7 @@ class GitlensPlugin {
   iconClass = "Gitlens_Acode";
   private sidebar: Sidebar | null = null;
   private visibilityObserver: IntersectionObserver | null = null;
-  private gitlensPage: GitlensPage | null = null;
+  private commitsGraphPage: CommitsGraphPage | null = null;
   /** Watcher próprio: o blame funciona sem a aba da sidebar ter sido aberta. */
   private blameRepoWatcher: RepoWatcher | null = null;
   /** Aparência do blame, atualizada por applyBlameSettings() (evita ler settings a cada frame). */
@@ -150,7 +150,7 @@ class GitlensPlugin {
   // Page — página nativa do Acode.
   // ==========================================================
   private registerCommands(): void {
-    this.gitlensPage = createGitlensPage(() => this.getActiveRepo());
+    this.commitsGraphPage = createCommitsGraphPage(() => this.getActiveRepo());
 
     /** WARING NOTE
      *  Avaliar  atalho conflito com outros plugin
@@ -161,7 +161,7 @@ class GitlensPlugin {
       description: "GitLens: Open Commits Graph",
       bindKey: { win: "Ctrl-Alt-G", mac: "Command-Alt-G" },
       exec: () => {
-        this.gitlensPage?.open();
+        this.commitsGraphPage?.open();
         return true;
       },
     });
@@ -472,8 +472,8 @@ class GitlensPlugin {
     this.cleanupMcpTools?.();
     this.cleanupMcpTools = null;
 
-    this.gitlensPage?.close();
-    this.gitlensPage = null;
+    this.commitsGraphPage?.close();
+    this.commitsGraphPage = null;
 
     console.log("Plugin destruído");
   }

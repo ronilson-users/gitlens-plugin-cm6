@@ -39,8 +39,8 @@ let stackEl: HTMLDivElement | null = null;
 function getStack(): HTMLDivElement {
   if (stackEl?.isConnected) {
     // Reanexa como último filho de <body> sempre que necessário. Agora
-    // que existe GitlensPage (uma página em tela cheia do Acode anexada
-    // em `app`, ver GitlensPage.ts), se ela entrar no DOM DEPOIS do
+    // que existe CommitsGraphPage (uma página em tela cheia do Acode anexada
+    // em `app`, ver CommitsGraphPage.ts), se ela entrar no DOM DEPOIS do
     // nosso stack, pode cobrir os toasts visualmente mesmo com z-index
     // alto — depende do contexto de empilhamento que a page cria. Ser
     // sempre o último filho evita esse problema sem precisar saber nada

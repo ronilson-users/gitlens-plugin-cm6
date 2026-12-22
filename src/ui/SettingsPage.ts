@@ -48,7 +48,7 @@ export function createSettingsPage() {
       // Aqui você monta um <div> com um <input> por campo
       // e um botão "Salvar" que chama settingsStore.setMany(...)
       // Para os tokens, chama saveToken("githubToken" | "gitlabToken", await prompt(...)).
-      // Ver seu GitlensPage.ts como referência de estrutura.
+      // Ver seu CommitsGraphPage.ts como referência de estrutura.
     },
     close() { /* ... */ },
   };
