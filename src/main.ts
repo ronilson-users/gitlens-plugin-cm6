@@ -30,7 +30,7 @@ interface CommandDescriptor {
   exec: (view?: unknown, args?: unknown) => boolean | void;
 }
 
-// test
+
 
 interface Commands {
   addCommand(descriptor: CommandDescriptor): void;
@@ -180,7 +180,7 @@ class GitlensPlugin {
     commands.addCommand({
       name: "gitlens.blameNext",
       description: "GitLens: Next Blame Block",
-       //  BUG  atalho nao estava funcionando
+      //  BUG  atalho nao estava funcionando
       //    bindKey: { win: "Ctrl-Alt-J" },
       exec: () => {
         this.blame.jumpBlock(1);
@@ -198,8 +198,8 @@ class GitlensPlugin {
     commands.addCommand({
       name: "gitlens.blamePrev",
       description: "GitLens: Previous Blame Block",
-    //  BUG  atalho nao estav funcionando
-    // FIXME deixar sem atalho 
+      //  BUG  atalho nao estav funcionando
+      // FIXME deixar sem atalho
       bindKey: { win: "Ctrl-Alt-K" },
       exec: () => {
         this.blame.jumpBlock(-1);
