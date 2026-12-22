@@ -16,10 +16,9 @@ import { Tile } from "./Tile";
 import { GitRepo, type RemoteInfo } from "../core/git/gitRepo";
 import { renderCommitEmpty } from "./commitItem";
 import { notifyError, notifySuccess, notifyGitError, notifyWarning } from "./notify";
-import { ICON_TRASH } from "./icons";
+import { ICON_CLOUD, ICON_PLUS, ICON_TRASH } from "./icons";
 
-const ICON_CLOUD = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h.79a4.5 4.5 0 1 1 0 9Z"/></svg>`;
-const ICON_PLUS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>`;
+const MAX_REMOTES = 1;
 
 export interface RemoteTileHandle {
   unsubscribe: () => void;
@@ -76,7 +75,7 @@ export function mountRemoteTile(tile: Tile, repo: GitRepo): RemoteTileHandle {
 
   const addBtn = document.createElement("button");
   addBtn.type = "button";
-  addBtn.className = "gl-btn";
+  addBtn.className = "gl-btn gl-btn--primary";
   addBtn.textContent = "Adicionar";
   addBtn.addEventListener("click", () => void addRemote());
 
@@ -102,8 +101,13 @@ export function mountRemoteTile(tile: Tile, repo: GitRepo): RemoteTileHandle {
   }
 
   let adding = false;
+  let remoteCount = 0;
   async function addRemote(): Promise<void> {
     if (adding) return;
+    if (remoteCount >= MAX_REMOTES) {
+      notifyWarning("Este repositório já tem um remote. Remova-o para trocar a URL.");
+      return;
+    }
 
     const name = nameInput.value.trim();
     const url = urlInput.value.trim();
@@ -167,6 +171,11 @@ export function mountRemoteTile(tile: Tile, repo: GitRepo): RemoteTileHandle {
     countEl.textContent =
       remotes.length === 0 ? "nenhum" : `${remotes.length} remote${remotes.length > 1 ? "s" : ""}`;
     tile.setBadge(remotes.length ? String(remotes.length) : null);
+
+    remoteCount = remotes.length;
+    const full = remoteCount >= MAX_REMOTES;
+    newRemoteBtn.style.display = full ? "none" : "";
+    if (full) closeForm();
 
     if (remotes.length === 0) {
       listEl.appendChild(

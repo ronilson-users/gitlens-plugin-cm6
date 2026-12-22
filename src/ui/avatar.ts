@@ -54,7 +54,7 @@ function resolveAvatar(email: string, size: number): Promise<string | null> {
   const key = `${email.trim().toLowerCase()}|${size}`;
   let pending = probeCache.get(key);
   if (!pending) {
-    pending = probeAvatar(email, size);
+    pending = probeAvatar(email, size).catch(() => null);
     probeCache.set(key, pending);
   }
   return pending;

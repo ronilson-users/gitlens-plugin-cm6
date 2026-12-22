@@ -71,13 +71,13 @@
 
 /* Secundário */
 .gl-btn--secondary {
-  background: var(--color-primary);
+  background: var(--bg-elevated);
   color: var(--text-primary);
   border-color: var(--border-color);
 
   &:not(:disabled) {
     @include on-hover {
-      background: var(--bg-hover);
+      background: var(--bg-active);
       border-color: var(--border-strong);
     }
   }

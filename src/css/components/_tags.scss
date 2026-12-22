@@ -25,23 +25,18 @@
 //   max-width: 100%;
 //}
 
-// Variáveis
-$bg-input: #8998ba;
-
-// $bg-item / $bg-item-hover ERAM cores claras — é isso que causava o
-// card de tag aparecer com fundo quase-branco. Corrigido pra
-// transparente + hover sutil.
-
+// Tokens do tema (_variables.scss): nenhuma cor fixa neste arquivo.
+$bg-input: var(--bg-secondary);
 $bg-item: transparent;
-$bg-item-hover: rgba(153, 153, 153, 0.058823529411764705);
-$border-color: #242e73;
-$text-primary: #f3f4f6;
-$text-secondary: #9ca3af;
-$text-muted: #6b7280;
-$accent-blue: #2563eb;
-$accent-blue-hover: #1d4ed8;
-$toolbar-bg: #4b88f3;
-$toolbar-color: #93c5fd;
+$bg-item-hover: var(--bg-hover);
+$border-color: var(--border-color);
+$text-primary: var(--text-primary);
+$text-secondary: var(--text-secondary);
+$text-muted: var(--text-muted);
+$accent-blue: var(--color-primary);
+$accent-blue-hover: var(--color-primary-hover);
+$toolbar-bg: var(--toolbar-btn-bg);
+$toolbar-color: var(--toolbar-btn-color);
 
 .gl-tags {
   display: flex;
@@ -53,8 +48,6 @@ $toolbar-color: #93c5fd;
   min-width: 0;
   overflow: hidden;
   box-sizing: border-box;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
 
   // ---- Toolbar ------------------------------------------------
   &-toolbar {
@@ -130,7 +123,7 @@ $toolbar-color: #93c5fd;
       width: 100%;
       box-sizing: border-box;
       padding: 10px 12px;
-      border: 1px solid rgba(255, 99, 99, 0.12156862745098039) !important;
+      border: 1px solid $border-color !important;
       border-radius: 6px !important;
       background: $bg-input !important;
       color: $text-primary !important;
@@ -145,8 +138,8 @@ $toolbar-color: #93c5fd;
       }
 
       &:focus {
-        border-color: #3b82f6 !important;
-        box-shadow: 0 0 0 3px rgba(40, 115, 245, 0.2) !important;
+        border-color: var(--accent-color) !important;
+        box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.25) !important;
       }
     }
 
@@ -156,7 +149,7 @@ $toolbar-color: #93c5fd;
       align-items: center !important;
       gap: 10px !important;
       font-size: 13px !important;
-      color: #d1d5db !important;
+      color: $text-secondary !important;
       cursor: pointer !important;
       user-select: none !important;
       margin: 2px 0 !important;
@@ -171,7 +164,7 @@ $toolbar-color: #93c5fd;
         min-width: 18px !important;
         min-height: 18px !important;
         flex: 0 0 auto !important;
-        border: 1.5px solid #fff217 !important;
+        border: 1.5px solid var(--border-strong) !important;
         border-radius: 4px !important;
         background: $bg-input !important;
         cursor: pointer !important;
@@ -218,7 +211,7 @@ $toolbar-color: #93c5fd;
       width: 100%;
       box-sizing: border-box;
       padding: 10px 12px;
-      border: 1px solid rgba(255, 255, 255, 0.12) !important;
+      border: 1px solid $border-color !important;
       border-radius: 6px !important;
       background: $bg-input !important;
       color: $text-primary !important;
@@ -241,8 +234,8 @@ $toolbar-color: #93c5fd;
       }
 
       &:focus {
-        border-color: #3b82f6 !important;
-        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2) !important;
+        border-color: var(--accent-color) !important;
+        box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.25) !important;
       }
     }
 
@@ -276,8 +269,8 @@ $toolbar-color: #93c5fd;
     gap: 12px !important;
     padding: 10px 12px !important;
     background: $bg-item;
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    border-radius: 8px;
+    border: 1px solid var(--border-secondary);
+    border-radius: var(--tile-radius);
     transition:
       background 0.15s ease,
       border-color 0.15s ease;
@@ -346,8 +339,8 @@ $toolbar-color: #93c5fd;
       }
 
       &:hover:not(:disabled) {
-        background: rgba(250, 51, 51, 0.15);
-        color: #fa3333;
+        background: var(--danger-bg);
+        color: var(--danger-color);
       }
 
       &:disabled {
@@ -363,7 +356,7 @@ $toolbar-color: #93c5fd;
 
     &:hover {
       background: $bg-item-hover;
-      border-color: rgba(255, 255, 255, 0.12);
+      border-color: var(--border-color);
     }
   }
 }

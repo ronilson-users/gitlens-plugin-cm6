@@ -4,14 +4,25 @@
 // calcula o layout (graphLayout.ts) e desenha uma linha por commit.
 
 import type { ChangedFile, CommitInfo, GitRepo } from "../../core/git/gitRepo";
+import { createAvatar } from "../avatar";
 import { collapseContext, diffLines } from "./diff";
 import { layoutGraph, sortCommits, type GraphRow } from "./graphLayout";
 
-export type GraphSource = Pick<GitRepo, "listBranches" | "log" | "changedFiles" | "fileVersions">;
+export type GraphSource = Pick<GitRepo, "listBranches" | "log" | "changedFiles" | "fileVersions"> &
+  Partial<Pick<GitRepo, "currentBranch" | "listTagTargets">>;
+
+interface RowLabels {
+  branches: string[];
+  tags: string[];
+  current: string | null;
+  detachedHead: boolean;
+}
 
 const PAGE_SIZE = 50;
 const ROW_H = 44;
 const LANE_W = 14;
+const AVATAR_ROW = 24;
+const AVATAR_DETAILS = 28;
 const COLORS = ["#4a9eff", "#f06c8a", "#3ccb7f", "#e2b93d", "#b07cff", "#ff8c42"];
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -21,9 +32,11 @@ export async function loadGraph(repo: GraphSource, depth: number) {
   const branches = await repo.listBranches();
   // "HEAD" cobre o caso de detached HEAD.
   const names = ["HEAD", ...branches];
-  const logs = await Promise.all(
-    names.map((ref) => repo.log({ ref, depth }).catch(() => [] as CommitInfo[])),
-  );
+  const [logs, current, tagTargets] = await Promise.all([
+    Promise.all(names.map((ref) => repo.log({ ref, depth }).catch(() => [] as CommitInfo[]))),
+    settle(() => repo.currentBranch?.(), null),
+    settle(() => repo.listTagTargets?.(), []),
+  ]);
 
   // O primeiro commit do log de cada branch é a ponta dela.
   const refs = new Map<string, string[]>();
@@ -33,11 +46,28 @@ export async function loadGraph(repo: GraphSource, depth: number) {
     refs.set(tip.oid, [...(refs.get(tip.oid) ?? []), name]);
   });
 
+  const tags = new Map<string, string[]>();
+  for (const tag of tagTargets) {
+    tags.set(tag.oid, [...(tags.get(tag.oid) ?? []), tag.name]);
+  }
+
   return {
     rows: layoutGraph(sortCommits(logs.flat())),
     refs,
+    tags,
+    current,
+    headOid: logs[0][0]?.oid ?? null,
     hasMore: logs.some((l) => l.length === depth),
   };
+}
+
+/** Dados opcionais do graph: se faltarem ou falharem, o graph segue sem eles. */
+async function settle<T>(run: () => Promise<T> | undefined, fallback: T): Promise<T> {
+  try {
+    return (await run()) ?? fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 function el(tagName: string, style: string, text?: string): HTMLElement {
@@ -80,17 +110,32 @@ function drawGraph(row: GraphRow<CommitInfo>, width: number): SVGSVGElement {
   return svg;
 }
 
-function renderRow(row: GraphRow<CommitInfo>, width: number, refs: string[]): HTMLElement {
+function chip(text: string, color: string, extraStyle = ""): HTMLElement {
+  return el(
+    "span",
+    `border:1px solid ${color};border-radius:8px;padding:0 6px;font-size:10px;${extraStyle}`,
+    text,
+  );
+}
+
+function renderRow(row: GraphRow<CommitInfo>, width: number, labels: RowLabels): HTMLElement {
   const { commit } = row;
+  const color = colorOf(row.color);
+  const filled = `background:${color};color:#fff;font-weight:bold;`;
   const line = el("div", `display:flex;align-items:center;gap:6px;height:${ROW_H}px;padding:0 8px;`);
   line.appendChild(drawGraph(row, width));
+  line.appendChild(createAvatar(commit.author.name, commit.author.email, AVATAR_ROW));
 
   const info = el("div", "flex:1;min-width:0;");
   const title = el("div", "display:flex;gap:4px;align-items:center;white-space:nowrap;font-size:13px;");
-  for (const name of refs) {
+  if (labels.detachedHead) title.appendChild(chip("HEAD", color, filled));
+  for (const name of labels.branches) {
     title.appendChild(
-      el("span", `border:1px solid ${colorOf(row.color)};border-radius:8px;padding:0 6px;font-size:10px;`, name),
+      name === labels.current ? chip(`● ${name}`, color, filled) : chip(name, color),
     );
+  }
+  for (const name of labels.tags) {
+    title.appendChild(chip(`🏷 ${name}`, color, "border-style:dashed;"));
   }
   title.appendChild(el("span", "overflow:hidden;text-overflow:ellipsis;", commit.message.split("\n")[0]));
 
@@ -123,28 +168,28 @@ const DIFF_STYLE = {
 };
 
 async function renderDiff(repo: GraphSource, oid: string, path: string, box: HTMLElement): Promise<void> {
-  box.textContent = "Carregando diff...";
+  box.textContent = "Loading diff...";
   try {
     const { before, after } = await repo.fileVersions(oid, path);
     const blobs = [before, after].filter((b) => b !== null);
 
     if (blobs.some((b) => b.length > MAX_DIFF_BYTES)) {
-      box.textContent = "Arquivo grande demais para mostrar o diff.";
+      box.textContent = "File too large to show diff.";
       return;
     }
     if (blobs.some((b) => b.includes(0))) {
-      box.textContent = "Arquivo binário.";
+      box.textContent = "Binary file.";
       return;
     }
 
     const decode = (b: Uint8Array | null) => (b ? new TextDecoder().decode(b) : "");
     const lines = diffLines(decode(before), decode(after));
     if (!lines) {
-      box.textContent = "Mudança grande demais para mostrar o diff.";
+      box.textContent = "Change too large to show diff.";
       return;
     }
     if (!lines.some((l) => l.type !== " ")) {
-      box.textContent = "Sem mudanças no texto.";
+      box.textContent = "No text changes.";
       return;
     }
 
@@ -155,11 +200,11 @@ async function renderDiff(repo: GraphSource, oid: string, path: string, box: HTM
       box.appendChild(el("div", DIFF_STYLE[line.type], prefix + line.text));
     }
     if (shown.length > MAX_DIFF_LINES) {
-      box.appendChild(el("div", "opacity:0.6;", `Diff cortado em ${MAX_DIFF_LINES} linhas.`));
+      box.appendChild(el("div", "opacity:0.6;", `Diff truncated at ${MAX_DIFF_LINES} lines.`));
     }
   } catch (err) {
-    console.error("[CommitGraph] falha no diff:", err);
-    box.textContent = "Não foi possível carregar o diff.";
+    console.error("[CommitGraph] diff failed:", err);
+    box.textContent = "Could not load diff.";
   }
 }
 
@@ -214,23 +259,28 @@ function renderDetails(
   const rest = full.split("\n").slice(1).join("\n").trim();
   const message = titleTruncated ? full : rest;
   if (message) box.appendChild(el("div", "white-space:pre-wrap;font-size:13px;margin-bottom:8px;", message));
+  const author = el("div", "display:flex;align-items:center;gap:8px;opacity:0.6;");
+  author.append(
+    createAvatar(commit.author.name, commit.author.email, AVATAR_DETAILS),
+    el("span", "", `${commit.author.name} <${commit.author.email}>`),
+  );
   box.append(
-    el("div", "opacity:0.6;", `${commit.author.name} <${commit.author.email}>`),
+    author,
     el("div", "opacity:0.6;", date),
     el("div", "opacity:0.6;", commit.oid),
   );
 
-  const files = el("div", "margin-top:8px;", "Carregando arquivos...");
+  const files = el("div", "margin-top:8px;", "Loading files...");
   box.appendChild(files);
   repo.changedFiles(commit.oid).then(
     (list) => {
-      const merge = (commit.parent?.length ?? 0) > 1 ? " (em relação ao 1º pai)" : "";
-      files.replaceChildren(el("div", "font-weight:bold;", `${list.length} arquivo(s) alterado(s)${merge}`));
+      const merge = (commit.parent?.length ?? 0) > 1 ? " (relative to first parent)" : "";
+      files.replaceChildren(el("div", "font-weight:bold;", `${list.length} file(s) changed${merge}`));
       for (const file of list.slice(0, FILES_SHOWN)) {
         files.appendChild(renderFile(repo, commit.oid, file));
       }
       if (list.length > FILES_SHOWN) {
-        const all = el("button", "display:block;margin:8px 0;padding:6px 12px;", `Ver todos (${list.length})`);
+        const all = el("button", "display:block;margin:8px 0;padding:6px 12px;", `Show all (${list.length})`);
         all.addEventListener("click", () => {
           all.remove();
           for (const file of list.slice(FILES_SHOWN)) {
@@ -241,8 +291,8 @@ function renderDetails(
       }
     },
     (err) => {
-      console.error("[CommitGraph] falha ao listar arquivos:", err);
-      files.textContent = "Não foi possível listar os arquivos.";
+      console.error("[CommitGraph] failed to list files:", err);
+      files.textContent = "Could not list files.";
     },
   );
 
@@ -259,17 +309,17 @@ export function createCommitGraphView(container: HTMLElement) {
       container.replaceChildren(el("p", "padding:16px;text-align:center;", text));
 
     if (!repo) {
-      message("Nenhum repositório ativo. Abra a aba Git Lens e tente de novo.");
+      message("No active repository. Open the Git Lens tab and try again.");
       return;
     }
     // No "carregar mais", mantém a lista atual na tela.
-    if (depth === PAGE_SIZE) message("Carregando histórico...");
+    if (depth === PAGE_SIZE) message("Loading histories...");
 
     try {
-      const { rows, refs, hasMore } = await loadGraph(repo, depth);
+      const { rows, refs, tags, current, headOid, hasMore } = await loadGraph(repo, depth);
       if (myToken !== token) return; // resposta antiga
       if (rows.length === 0) {
-        message("Nenhum commit ainda.");
+        message("No commits yet.");
         return;
       }
 
@@ -277,7 +327,14 @@ export function createCommitGraphView(container: HTMLElement) {
       const list = document.createDocumentFragment();
       for (const row of rows) {
         const item = el("div", "");
-        const line = renderRow(row, width, refs.get(row.commit.oid) ?? []);
+        const oid = row.commit.oid;
+        const labels: RowLabels = {
+          branches: refs.get(oid) ?? [],
+          tags: tags.get(oid) ?? [],
+          current,
+          detachedHead: current === null && oid === headOid,
+        };
+        const line = renderRow(row, width, labels);
         let details: HTMLElement | null = null;
         line.addEventListener("click", () => {
           if (details) {
@@ -296,15 +353,15 @@ export function createCommitGraphView(container: HTMLElement) {
       }
 
       if (hasMore) {
-        const more = el("button", "display:block;margin:12px auto;padding:8px 16px;", "Carregar mais");
+        const more = el("button", "display:block;margin:12px auto;padding:8px 16px;", "Load more");
         more.addEventListener("click", () => void load(repo, depth + PAGE_SIZE));
         list.appendChild(more);
       }
       container.replaceChildren(list);
     } catch (err) {
       if (myToken !== token) return;
-      console.error("[CommitGraph] falha ao carregar:", err);
-      message("Não foi possível carregar o histórico.");
+      console.error("[CommitGraph] failed to load:", err);
+      message("Could not load history.");
     }
   }
 

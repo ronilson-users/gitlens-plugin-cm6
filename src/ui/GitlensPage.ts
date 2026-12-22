@@ -60,38 +60,47 @@ export interface GitlensPage {
  * montada uma única vez; `open()` apenas a exibe (e empilha o botão
  * "voltar" do Android via actionStack), `close()` a esconde.
  */
+   // corrigido botao voltar
+
 export function createGitlensPage(
-	getRepo: () => GitRepo | null,
+  getRepo: () => GitRepo | null,
 ): GitlensPage {
-	const pageFactory = acode.require("page") as unknown as AcodePageFactory;
-	const actionStack = acode.require("actionStack") as ActionStack;
+  const pageFactory = acode.require("page") as unknown as AcodePageFactory;
+  const actionStack = acode.require("actionStack") as ActionStack;
 
-	const backButton = tag("span", {
-		className: "icon arrow_back",
-		onclick: () => close(),
-	});
+  let isOpen = false;
+  let acodePage: AcodePage; // precisa ser declarado antes do backButton
 
-	const acodePage = pageFactory("GitLens", { lead: backButton });
+  const backButton = tag("span", {
+    className: "icon  arrow_back",
+    dataset: { action: "back-btn" },
+    onclick: () => close(), // <-- era settingsPage.hide()
+  });
 
-	const body = tag("div", { className: "gitlens-page__body scroll" });
-	body.style.cssText = "height:100%;overflow-y:auto;";
-	acodePage.appendBody(body);
-	const graph = createCommitGraphView(body);
+  acodePage = pageFactory("GitLens", { lead: backButton });
 
-	function open(): void {
-		// Garante que o botão "voltar" do Android feche a página em
-		// vez de sair do Acode (ver doc da Page component).
-		actionStack.push({ id: ACTION_STACK_ID, action: close });
-		app.append(acodePage as unknown as Node);
-		void graph.load(getRepo());
-	}
+  const body = tag("div", { className: "gitlens-page__body scroll" });
+  body.style.cssText = "height:100%;overflow-y:auto;";
+  acodePage.appendBody(body);
+  const graph = createCommitGraphView(body);
 
-	function close(): void {
-		actionStack.remove(ACTION_STACK_ID);
-		acodePage.hide();
-	}
+  function open(): void {
+    if (isOpen) return;
+    isOpen = true;
+    actionStack.push({ id: ACTION_STACK_ID, action: close });
+    app.append(acodePage as unknown as Node);
+    graph.load(getRepo()).catch((e) => console.error("[GitLens] load:", e));
+  }
 
-	acodePage.show = open;
+  function close(): void {
+    if (!isOpen) return;
+    isOpen = false;
+    actionStack.remove(ACTION_STACK_ID);
+    acodePage.hide();
+    // Se a Page expor remove()/el, use para tirar do DOM:
+    // (acodePage as any).remove?.();
+    // ou: (acodePage as any).el?.remove?.();
+  }
 
-	return { page: acodePage, open, close };
+  return { page: acodePage, open, close };
 }

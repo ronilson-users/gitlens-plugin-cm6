@@ -46,7 +46,6 @@
 
   /* Textos */
 
-  --text-muted: #6e7681;
   --text-link: #58a6ff;
   --text-link-hover: #79c0ff;
 
@@ -93,6 +92,7 @@
 
   /* --- Componentes (antes eram cores soltas nos arquivos) --- */
   --toolbar-btn-bg: #084b82;
+  --toolbar-btn-color: var(--accent-color);
   --path-dir-color: #fef365;
 
   /* --- Layout --- */

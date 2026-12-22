@@ -791,6 +791,27 @@ export class GitRepo {
   }
 
   /**
+   * Tags com o OID do COMMIT alvo. Tags anotadas apontam para um objeto
+   * tag; aqui elas são "descascadas" até o commit, que é o que o commit
+   * graph precisa para posicionar o rótulo.
+   */
+  async listTagTargets(): Promise<TagInfo[]> {
+    const tags = await this.listTags();
+    return Promise.all(
+      tags.map(async (tag) => ({ name: tag.name, oid: await this.peelTag(tag.oid) })),
+    );
+  }
+
+  private async peelTag(oid: string): Promise<string> {
+    try {
+      const { tag } = await git.readTag({ fs: this.fs, dir: this.dir, oid });
+      return this.peelTag(tag.object);
+    } catch {
+      return oid; // já é um commit (tag leve)
+    }
+  }
+
+  /**
    * Cria uma tag local. Dois caminhos distintos, porque o isomorphic-git
    * não unifica:
    *

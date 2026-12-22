@@ -32,7 +32,8 @@ import {
   ICON_REMOTE,
   ICON_FILE_HISTORY,
   ICON_COMMIT_MERGE,
-  ICON_MERGE
+  ICON_MERGE,
+  ICON_SEARCH
   // os proximos
 } from "./icons";
 
@@ -509,10 +510,32 @@ private renderNotARepo(dir: string): HTMLElement {
     ///  Placeholders Nunca remover sempre deixar um — próximas sessões)
     // ---------------------------------------------------------------
     const placeholderTiles: TileOptions[] = [
+     
       {
-        title: "Commits Graphs",
+        title: "Contributors",
         defaultOpen: false,
-        icon: ICON_COMMIT_MERGE,
+        icon: ICON_AUTHOR,
+        accentColor: "var(--git-ignored)",
+        highlightOpen: true,
+      },
+      {
+        title: "Worktree",
+        defaultOpen: false,
+        icon: ICON_BRANCH,
+        accentColor: "var(--git-ignored)",
+        highlightOpen: true,
+      },
+      {
+        title: "Repositories",
+        defaultOpen: false,
+        icon: ICON_FOLDER,
+        accentColor: "var(--git-ignored)",
+        highlightOpen: true,
+      },
+      {
+        title: "Search & Compare",
+        defaultOpen: false,
+        icon: ICON_SEARCH,
         accentColor: "var(--git-ignored)",
         highlightOpen: true,
       },

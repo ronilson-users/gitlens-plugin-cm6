@@ -24,7 +24,7 @@ import {
   notifyGitError,
   notifyWarning,
 } from "./notify";
-import { ICON_TAG, ICON_TRASH } from "./icons";
+import { ICON_PLUS, ICON_TAG, ICON_TRASH } from "./icons";
 
 export interface TagsTileHandle {
   unsubscribe: () => void;
@@ -51,7 +51,7 @@ export interface TagsTileHandle {
   newTagBtn.className = "gl-tags-toolbar__btn";
   newTagBtn.title = "Nova tag";
   newTagBtn.setAttribute("aria-label", "Nova tag");
-  newTagBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>`;
+  newTagBtn.innerHTML = ICON_PLUS;
   newTagBtn.setAttribute("aria-expanded", "false");
   newTagBtn.addEventListener("click", () => toggleForm());
 
@@ -105,7 +105,7 @@ export interface TagsTileHandle {
 
   const createBtn = document.createElement("button");
   createBtn.type = "button";
-  createBtn.className = "gl-btn";
+  createBtn.className = "gl-btn gl-btn--primary";
   createBtn.textContent = "Criar tag";
   createBtn.addEventListener("click", () => void createTag());
 
@@ -234,7 +234,7 @@ export interface TagsTileHandle {
     listEl.appendChild(createLoading("Carregando tags..."));
 
     try {
-      const tags = await repo.listTags();
+      const tags = await repo.listTagTargets();
       if (myToken !== renderToken) return;
 
       // Pega o commit alvo de cada tag pra mostrar mensagem/autor. Faz

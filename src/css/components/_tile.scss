@@ -14,7 +14,7 @@
   }
 
   &.gl-tile--open {
-    border-color: var(--border-strong-open);
+    border-color: var(--border-strong);
     box-shadow: var(--shadow-sm);
   }
 }
@@ -90,7 +90,8 @@
   white-space: nowrap;
   font-size: var(--font-size-base);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: -0.01em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .gl-tile__body {

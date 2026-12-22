@@ -20,7 +20,7 @@ import { Tile } from "./Tile";
 import { GitRepo, type StashEntry } from "../core/git/gitRepo";
 import { renderCommitEmpty } from "./commitItem";
 import { notifyError, notifySuccess, notifyGitError, notifyWarning } from "./notify";
-import { ICON_TRASH } from "./icons";
+import { ICON_CHEVRON_CLOSED, ICON_PLUS, ICON_STASH, ICON_TRASH } from "./icons";
 
 // Rede de segurança: stashPush/Apply/Pop/Drop delegam pro isomorphic-git,
 // que por sua vez delega pro window.fs (bridge SAF via IPC nativa do
@@ -33,6 +33,7 @@ import { ICON_TRASH } from "./icons";
 // apareceu o statusMatrix misterioso depois).
 
 const STASH_TIMEOUT_MS = 30_000; // maior que o do checkout (20s): mexe no índice também
+const STASH_LABEL = "Save changes";
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   return Promise.race([
@@ -45,15 +46,6 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
     ),
   ]);
 }
-
-/**
- * TODO : Claude eu Tenho um pasta com icons SVG src/ui/icons.ts
- *  mudar esses icones para lá 
- */
-
-const ICON_STASH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M3 8V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2"/><path d="M10 12h4"/></svg>`;
-const ICON_APPLY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`;
-const ICON_PLUS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>`;
 
 export interface StashesTileHandle {
   unsubscribe: () => void;
@@ -104,8 +96,8 @@ export function mountStashesTile(tile: Tile, repo: GitRepo): StashesTileHandle {
 
   const stashBtn = document.createElement("button");
   stashBtn.type = "button";
-  stashBtn.className = "gl-btn";
-  stashBtn.textContent = "Guardar mudanças";
+  stashBtn.className = "gl-btn gl-btn--primary";
+  stashBtn.textContent = STASH_LABEL;
   stashBtn.addEventListener("click", () => void pushStash());
 
   formActions.append(cancelBtn, stashBtn);
@@ -153,7 +145,7 @@ export function mountStashesTile(tile: Tile, repo: GitRepo): StashesTileHandle {
     } finally {
       stashing = false;
       stashBtn.disabled = false;
-      stashBtn.textContent = "Save changess";
+      stashBtn.textContent = STASH_LABEL;
     }
   }
 
@@ -252,7 +244,7 @@ export function mountStashesTile(tile: Tile, repo: GitRepo): StashesTileHandle {
     popBtn.className = "gl-tags-item__action gl-stash-action--primary";
     popBtn.title = "Aplicar e remover da lista (pop)";
     popBtn.setAttribute("aria-label", `Aplicar e remover stash@{${entry.index}}`);
-    popBtn.innerHTML = ICON_APPLY;
+    popBtn.innerHTML = ICON_CHEVRON_CLOSED;
     popBtn.addEventListener("click", () => void handlePop(entry, li, popBtn));
 
     // 2. Apply (Aplicar sem remover)

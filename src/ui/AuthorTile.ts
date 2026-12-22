@@ -19,6 +19,8 @@ export interface AuthorTileHandle {
   isConfigured: () => boolean;
 }
 
+// teste
+
 export function mountAuthorTile(
   tile: Tile,
   repo: GitRepo,

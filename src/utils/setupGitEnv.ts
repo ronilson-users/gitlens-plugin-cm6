@@ -6,7 +6,17 @@
 //  */
 
 
-// setupGitEnv.ts
+/**
+ * NOTE
+ * BUG
+ * TODO
+ * FIXME
+ * INFO
+ * HACK
+ * XXX
+ * CLAUDE AGENTE
+ */
+
 import { Buffer } from "buffer";
 import { FileSystem } from "../Fs/FileSystem";
 

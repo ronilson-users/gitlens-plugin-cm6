@@ -1,4 +1,3 @@
-/* TODO  */
 // main.ts
 import plugin from "../plugin.json";
 import { Sidebar } from "./ui/Sidebar";
@@ -17,7 +16,6 @@ import { setExcludedDirsProvider } from "./core/git/gitRepo";
 import { registerGitlensMcpTools } from "./utils/mcpTools";
 import "./css/main.scss";
 
-
 // -----------------------------------------------
 // Tipagem mínima da API `commands` do Acode (Utilities > Commands).
 // Se o projeto já tiver essa interface em globals.d.ts, remova a
@@ -32,6 +30,7 @@ interface CommandDescriptor {
   exec: (view?: unknown, args?: unknown) => boolean | void;
 }
 
+// test
 
 interface Commands {
   addCommand(descriptor: CommandDescriptor): void;
@@ -43,7 +42,6 @@ interface Commands {
     list(): CommandDescriptor[];
   };
 }
-
 
 const GITLENS_OPEN_PAGE_COMMAND = "gitlens.openPage";
 
@@ -153,10 +151,10 @@ class GitlensPlugin {
   // ==========================================================
   private registerCommands(): void {
     this.gitlensPage = createGitlensPage(() => this.getActiveRepo());
-   
-    /** NOTE
-      *  Avaliar  atalho conflito com outros plugin
-      */
+
+    /** WARING NOTE
+     *  Avaliar  atalho conflito com outros plugin
+     */
     const commands = acode.require("commands") as unknown as Commands;
     commands.addCommand({
       name: GITLENS_OPEN_PAGE_COMMAND,
@@ -182,17 +180,13 @@ class GitlensPlugin {
     commands.addCommand({
       name: "gitlens.blameNext",
       description: "GitLens: Next Blame Block",
-      bindKey: { win: "Ctrl-Alt-J" },
+       //  BUG  atalho nao estava funcionando
+      //    bindKey: { win: "Ctrl-Alt-J" },
       exec: () => {
         this.blame.jumpBlock(1);
         return true;
       },
     });
-    
-    /**
-     * NOTE
-     * nao usar o toast pra messagem 
-     */
     commands.addCommand({
       name: "gitlens.blameDiagnose",
       description: "GitLens: Blame Diagnose",
@@ -204,21 +198,24 @@ class GitlensPlugin {
     commands.addCommand({
       name: "gitlens.blamePrev",
       description: "GitLens: Previous Blame Block",
+    //  BUG  atalho nao estav funcionando
+    // FIXME deixar sem atalho 
       bindKey: { win: "Ctrl-Alt-K" },
       exec: () => {
         this.blame.jumpBlock(-1);
         return true;
       },
     });
-
-    // Marcas de mudança (git gutter) — para avaliar antes de dar o "+".
     commands.addCommand({
       name: "gitlens.toggleChangeMarks",
       description: "GitLens: Toggle Change Marks",
       exec: () => {
         const on = this.changeMarks.toggle();
         settingsStore.set("changeMarks", on);
-        window.toast?.(on ? "Marcas de mudança ativadas" : "Marcas de mudança desativadas", 1500);
+        window.toast?.(
+          on ? "Marcas de mudança ativadas" : "Marcas de mudança desativadas",
+          1500,
+        );
         return true;
       },
     });
@@ -343,7 +340,9 @@ class GitlensPlugin {
         // Commit feito pelo plugin: atualiza o blame do editor na hora
         // (sem isso ele só notaria o HEAD novo no próximo poll, ~3 s).
         this.sidebar = new Sidebar(body, {
-          onCommit: () => this.blame.refresh(),
+          onCommit: () => {
+            this.blame.refresh();
+          },
         });
 
         container.appendChild(body);
@@ -493,7 +492,6 @@ if (window.acode) {
     acodePlugin.setting,
   );
 
-  
   acode.setPluginUnmount(plugin.id, () => {
     void acodePlugin.destroy();
   });

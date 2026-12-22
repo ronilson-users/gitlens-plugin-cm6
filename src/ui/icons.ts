@@ -79,6 +79,10 @@ export const ICON_PULL_REQUEST = svg(`
 // AÇÕES & ALTERAÇÕES
 // ============================================================================
 
+export const ICON_PLUS = svg(`
+  <path d="M12 5v14M5 12h14"/>
+`);
+
 export const ICON_EDIT = svg(`
   <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>
 `);
@@ -252,6 +256,7 @@ export type IconName =
   | "stash"
   | "merge"
   | "pull-request"
+  | "plus"
   | "edit"
   | "check-square"
   | "arrow-up"
@@ -286,6 +291,7 @@ export const ICONS: Record<IconName, string> = {
   stash: ICON_STASH,
   merge: ICON_MERGE,
   "pull-request": ICON_PULL_REQUEST,
+  plus: ICON_PLUS,
   edit: ICON_EDIT,
   "check-square": ICON_CHECK_SQUARE,
   "arrow-up": ICON_ARROW_UP,

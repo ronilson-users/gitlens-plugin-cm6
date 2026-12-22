@@ -64,4 +64,37 @@ describe("commitGraphView", () => {
     expect(container.textContent).toContain("- antigo");
     expect(container.textContent).toContain("+ novo");
   });
+
+  it("destaca a branch atual e mostra as tags na ponta certa", async () => {
+    const withMeta: GraphSource = {
+      ...repo,
+      currentBranch: async () => "main",
+      listTagTargets: async () => [{ name: "v1", oid: "a" }],
+    };
+    const { current, tags } = await loadGraph(withMeta, 50);
+    expect(current).toBe("main");
+    expect(tags.get("a")).toEqual(["v1"]);
+
+    const container = document.createElement("div");
+    await createCommitGraphView(container).load(withMeta);
+    expect(container.textContent).toContain("● main");
+    expect(container.textContent).toContain("🏷 v1");
+    expect(container.textContent).not.toContain("● feature");
+  });
+
+  it("segue sem branch atual nem tags se a fonte falhar", async () => {
+    const failing: GraphSource = {
+      ...repo,
+      currentBranch: async () => {
+        throw new Error("sem acesso");
+      },
+      listTagTargets: async () => {
+        throw new Error("sem acesso");
+      },
+    };
+    const { rows, current, tags } = await loadGraph(failing, 50);
+    expect(rows).toHaveLength(3);
+    expect(current).toBeNull();
+    expect(tags.size).toBe(0);
+  });
 });
