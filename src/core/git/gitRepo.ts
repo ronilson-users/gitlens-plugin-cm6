@@ -1,7 +1,8 @@
 
 import * as git from "isomorphic-git";
 import http from "isomorphic-git/http/web";
-import { readUpstream, type Upstream } from "./syncState";
+import { createSyncSource } from "./syncSource";
+import { readSyncState, readUpstream, type SyncState, type Upstream } from "./syncState";
 import { computeScanPaths, parseExcludedDirs, topLevelNames } from "./scanScope";
 
 /**
@@ -274,6 +275,11 @@ export class GitRepo {
       (path) => git.getConfig({ fs: this.fs, dir: this.dir, path }),
       branch,
     );
+  }
+
+  /** Pendentes da branch atual em relação ao upstream (sem fetch). */
+  async syncState(): Promise<SyncState> {
+    return readSyncState(createSyncSource(this));
   }
 
   async hasUncommittedChanges(): Promise<boolean> {

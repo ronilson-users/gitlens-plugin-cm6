@@ -115,6 +115,29 @@ describe("commitGraphView", () => {
     expect(refs.get("r")).toEqual(["origin/main"]);
   });
 
+  it("marca os pendentes e mostra os totais", async () => {
+    const container = document.createElement("div");
+    await createCommitGraphView(container).load({
+      ...repo,
+      syncState: async () => ({
+        label: "main",
+        detached: false,
+        sync: { kind: "tracking", ahead: 1, behind: 1, aheadOids: ["b"], behindOids: ["f"] },
+      }),
+    });
+    expect([...container.querySelectorAll("b")].map((m) => m.textContent)).toEqual(["↓", "↑"]);
+    expect(container.textContent).toContain("↑1 para enviar · ↓1 para receber");
+  });
+
+  it("avisa quando a branch não foi publicada", async () => {
+    const container = document.createElement("div");
+    await createCommitGraphView(container).load({
+      ...repo,
+      syncState: async () => ({ label: "main", detached: false, sync: { kind: "publish" } }),
+    });
+    expect(container.textContent).toContain("Branch não publicada");
+  });
+
   it("segue sem branch atual nem tags se a fonte falhar", async () => {
     const failing: GraphSource = {
       ...repo,

@@ -4,6 +4,7 @@
 // calcula o layout (graphLayout.ts) e desenha uma linha por commit.
 
 import type { ChangedFile, CommitInfo, GitRepo } from "../../core/git/gitRepo";
+import type { SyncState } from "../../core/git/syncState";
 import { groupContributors } from "../../core/git/contributors";
 import { createAvatar } from "../avatar";
 import { collapseContext, diffLines } from "./diff";
@@ -11,13 +12,15 @@ import { isFiltering, matchesCommit, type GraphFilter } from "./graphFilter";
 import { layoutGraph, sortCommits, type GraphRow } from "./graphLayout";
 
 export type GraphSource = Pick<GitRepo, "listBranches" | "log" | "changedFiles" | "fileVersions"> &
-  Partial<Pick<GitRepo, "currentBranch" | "listTagTargets" | "upstream">>;
+  Partial<Pick<GitRepo, "currentBranch" | "listTagTargets" | "upstream" | "syncState">>;
 
 interface RowLabels {
   branches: string[];
   tags: string[];
   current: string | null;
   detachedHead: boolean;
+  /** ↑ para enviar, ↓ para receber. */
+  mark: "↑" | "↓" | null;
 }
 
 const PAGE_SIZE = 50;
@@ -37,10 +40,11 @@ export async function loadGraph(repo: GraphSource, depth: number) {
   // Upstream remoto: traz os commits ainda não recebidos. O local já está em branches.
   const upstream = await settle(() => repo.upstream?.(), null);
   if (upstream?.ref.startsWith("refs/remotes/")) sources.push(upstream);
-  const [logs, current, tagTargets] = await Promise.all([
+  const [logs, current, tagTargets, sync] = await Promise.all([
     Promise.all(sources.map(({ ref }) => repo.log({ ref, depth }).catch(() => [] as CommitInfo[]))),
     settle(() => repo.currentBranch?.(), null),
     settle(() => repo.listTagTargets?.(), []),
+    settle<SyncState | null>(() => repo.syncState?.(), null),
   ]);
 
   // O primeiro commit do log de cada branch é a ponta dela.
@@ -61,6 +65,7 @@ export async function loadGraph(repo: GraphSource, depth: number) {
     refs,
     tags,
     current,
+    sync,
     headOid: logs[0][0]?.oid ?? null,
     hasMore: logs.some((l) => l.length === depth),
   };
@@ -73,6 +78,16 @@ async function settle<T>(run: () => Promise<T> | undefined, fallback: T): Promis
   } catch {
     return fallback;
   }
+}
+
+/** Resumo do topo; "" quando não há o que dizer (HEAD solto, sem commits). */
+function syncSummary(state: SyncState | null): string {
+  if (!state) return "";
+  const { sync } = state;
+  if (sync?.kind === "none") return "";
+  if (sync?.kind === "publish") return "Branch não publicada";
+  if (sync?.kind !== "tracking") return "Não foi possível calcular os pendentes.";
+  return `↑${sync.ahead} para enviar · ↓${sync.behind} para receber (desde o último fetch)`;
 }
 
 function el(tagName: string, style: string, text?: string): HTMLElement {
@@ -141,6 +156,11 @@ function renderRow(row: GraphRow<CommitInfo>, width: number, labels: RowLabels):
   }
   for (const name of labels.tags) {
     title.appendChild(chip(`🏷 ${name}`, color, "border-style:dashed;"));
+  }
+  if (labels.mark) {
+    const mark = el("b", `color:${color};`, labels.mark);
+    mark.title = labels.mark === "↑" ? "Para enviar" : "Para receber";
+    title.appendChild(mark);
   }
   title.appendChild(el("span", "overflow:hidden;text-overflow:ellipsis;", commit.message.split("\n")[0]));
 
@@ -323,7 +343,7 @@ export function createCommitGraphView(container: HTMLElement) {
     if (depth === PAGE_SIZE) message("Loading histories...");
 
     try {
-      const { rows, refs, tags, current, headOid, hasMore } = await loadGraph(repo, depth);
+      const { rows, refs, tags, current, sync, headOid, hasMore } = await loadGraph(repo, depth);
       if (myToken !== token) return; // resposta antiga
       if (rows.length === 0) {
         message("No commits yet.");
@@ -332,6 +352,9 @@ export function createCommitGraphView(container: HTMLElement) {
 
       const width = Math.max(...rows.map((r) => r.width));
       const list = el("div", "");
+      const tracked = sync?.sync?.kind === "tracking" ? sync.sync : null;
+      const ahead = new Set(tracked?.aheadOids);
+      const behind = new Set(tracked?.behindOids);
 
       const renderItem = (row: GraphRow<CommitInfo>, width: number): HTMLElement => {
         const item = el("div", "");
@@ -341,6 +364,7 @@ export function createCommitGraphView(container: HTMLElement) {
           tags: tags.get(oid) ?? [],
           current,
           detachedHead: current === null && oid === headOid,
+          mark: ahead.has(oid) ? "↑" : behind.has(oid) ? "↓" : null,
         };
         const line = renderRow(row, width, labels);
         let details: HTMLElement | null = null;
@@ -411,6 +435,8 @@ export function createCommitGraphView(container: HTMLElement) {
       });
 
       toolbar.append(search, select, count);
+      const summary = syncSummary(sync);
+      if (summary) toolbar.appendChild(el("div", "font-size:11px;opacity:0.6;", summary));
       renderList();
 
       const nodes: HTMLElement[] = [toolbar, list];
