@@ -1,6 +1,7 @@
 
 import * as git from "isomorphic-git";
 import http from "isomorphic-git/http/web";
+import { readUpstream, type Upstream } from "./syncState";
 import { computeScanPaths, parseExcludedDirs, topLevelNames } from "./scanScope";
 
 /**
@@ -264,6 +265,16 @@ export class GitRepo {
     return branch ?? null;
   }
 
+
+  /** Upstream da branch atual; null sem upstream ou com HEAD solto. */
+  async upstream(): Promise<Upstream | null> {
+    const branch = await this.currentBranch();
+    if (branch === null) return null;
+    return readUpstream(
+      (path) => git.getConfig({ fs: this.fs, dir: this.dir, path }),
+      branch,
+    );
+  }
 
   async hasUncommittedChanges(): Promise<boolean> {
   const rows = await this.status(); // já filtra unmodified e ignorados via classifyRow

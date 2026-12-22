@@ -100,6 +100,21 @@ describe("commitGraphView", () => {
     expect(container.textContent).not.toContain("● feature");
   });
 
+  it("inclui os commits do upstream com a etiqueta dele", async () => {
+    const r = c("r", 4, "b");
+    const ref = "refs/remotes/origin/main";
+    const { rows, refs } = await loadGraph(
+      {
+        ...repo,
+        log: async (options) => (options?.ref === ref ? [r, b, a] : repo.log(options)),
+        upstream: async () => ({ name: "origin/main", ref }),
+      },
+      50,
+    );
+    expect(rows.map((row) => row.commit.oid)).toEqual(["r", "f", "b", "a"]);
+    expect(refs.get("r")).toEqual(["origin/main"]);
+  });
+
   it("segue sem branch atual nem tags se a fonte falhar", async () => {
     const failing: GraphSource = {
       ...repo,

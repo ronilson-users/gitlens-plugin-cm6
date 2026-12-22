@@ -48,6 +48,29 @@ export interface SyncState {
   sync: Sync | null;
 }
 
+export interface Upstream {
+  /** Nome curto, ex.: "origin/main". */
+  name: string;
+  /** Ref completo, para resolver ou ler o log. */
+  ref: string;
+}
+
+/** null quando a branch não tem upstream configurado. */
+export async function readUpstream(
+  getConfig: SyncSource["getConfig"],
+  branch: string,
+): Promise<Upstream | null> {
+  const remote = await getConfig(`branch.${branch}.remote`);
+  const merge = await getConfig(`branch.${branch}.merge`);
+  if (!remote || !merge) return null;
+
+  const short = merge.replace(/^refs\/heads\//, "");
+  // remote "." = o upstream é uma branch local.
+  return remote === "."
+    ? { name: short, ref: merge }
+    : { name: `${remote}/${short}`, ref: `refs/remotes/${remote}/${short}` };
+}
+
 export async function readSyncState(source: SyncSource): Promise<SyncState> {
   const branch = await source.currentBranch();
   const head = await source.headOid();
@@ -72,18 +95,11 @@ async function readSync(
   branch: string,
   head: string,
 ): Promise<Sync> {
-  const remote = await source.getConfig(`branch.${branch}.remote`);
-  const merge = await source.getConfig(`branch.${branch}.merge`);
-  if (!remote || !merge) return { kind: "publish" };
-
-  // remote "." = o upstream é uma branch local.
-  const ref =
-    remote === "."
-      ? merge
-      : `refs/remotes/${remote}/${merge.replace(/^refs\/heads\//, "")}`;
+  const tracked = await readUpstream((path) => source.getConfig(path), branch);
+  if (!tracked) return { kind: "publish" };
 
   try {
-    const upstream = await source.resolveRef(ref);
+    const upstream = await source.resolveRef(tracked.ref);
     return await countAheadBehind(source, head, upstream);
   } catch (err) {
     console.warn("[GitLens] syncState: upstream ilegível:", err);

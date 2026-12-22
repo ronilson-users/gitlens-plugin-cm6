@@ -11,7 +11,7 @@ import { isFiltering, matchesCommit, type GraphFilter } from "./graphFilter";
 import { layoutGraph, sortCommits, type GraphRow } from "./graphLayout";
 
 export type GraphSource = Pick<GitRepo, "listBranches" | "log" | "changedFiles" | "fileVersions"> &
-  Partial<Pick<GitRepo, "currentBranch" | "listTagTargets">>;
+  Partial<Pick<GitRepo, "currentBranch" | "listTagTargets" | "upstream">>;
 
 interface RowLabels {
   branches: string[];
@@ -33,16 +33,19 @@ const colorOf = (i: number): string => COLORS[i % COLORS.length];
 export async function loadGraph(repo: GraphSource, depth: number) {
   const branches = await repo.listBranches();
   // "HEAD" cobre o caso de detached HEAD.
-  const names = ["HEAD", ...branches];
+  const sources = ["HEAD", ...branches].map((name) => ({ name, ref: name }));
+  // Upstream remoto: traz os commits ainda não recebidos. O local já está em branches.
+  const upstream = await settle(() => repo.upstream?.(), null);
+  if (upstream?.ref.startsWith("refs/remotes/")) sources.push(upstream);
   const [logs, current, tagTargets] = await Promise.all([
-    Promise.all(names.map((ref) => repo.log({ ref, depth }).catch(() => [] as CommitInfo[]))),
+    Promise.all(sources.map(({ ref }) => repo.log({ ref, depth }).catch(() => [] as CommitInfo[]))),
     settle(() => repo.currentBranch?.(), null),
     settle(() => repo.listTagTargets?.(), []),
   ]);
 
   // O primeiro commit do log de cada branch é a ponta dela.
   const refs = new Map<string, string[]>();
-  names.forEach((name, i) => {
+  sources.forEach(({ name }, i) => {
     const tip = logs[i][0];
     if (i === 0 || !tip) return;
     refs.set(tip.oid, [...(refs.get(tip.oid) ?? []), name]);
