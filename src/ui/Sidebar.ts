@@ -16,6 +16,7 @@ import { mountTagsTile } from "./TagsTile";
 import { mountRemoteTile } from "./RemoteTile";
 import { mountStashesTile } from "./StashesTile";
 import { mountStartGuideTile } from "./StartGuideTile";
+import { mountWorktreeTile } from "./WorktreeTile";
 
 import {
   ICON_START_GUIDE,
@@ -506,6 +507,19 @@ private renderNotARepo(dir: string): HTMLElement {
     const stashesHandle = mountStashesTile(stashesTile, repo);
     this.cleanups.push(stashesHandle.unsubscribe);
 
+    //  ---------------------------------------------------------------
+    //  Worktree (somente leitura)
+    //  ---------------------------------------------------------------
+    const worktreeTile = new Tile({
+      title: "Worktree",
+      defaultOpen: false,
+      icon: ICON_BRANCH,
+      accentColor: "var(--accent-color)",
+      highlightOpen: true,
+    });
+    wrapper.appendChild(worktreeTile.element);
+    this.cleanups.push(mountWorktreeTile(worktreeTile, repo).unsubscribe);
+
     // ---------------------------------------------------------------
     ///  Placeholders Nunca remover sempre deixar um — próximas sessões)
     // ---------------------------------------------------------------
@@ -515,13 +529,6 @@ private renderNotARepo(dir: string): HTMLElement {
         title: "Contributors",
         defaultOpen: false,
         icon: ICON_AUTHOR,
-        accentColor: "var(--git-ignored)",
-        highlightOpen: true,
-      },
-      {
-        title: "Worktree",
-        defaultOpen: false,
-        icon: ICON_BRANCH,
         accentColor: "var(--git-ignored)",
         highlightOpen: true,
       },
