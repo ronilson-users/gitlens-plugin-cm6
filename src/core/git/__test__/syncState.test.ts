@@ -34,10 +34,12 @@ function source(
   };
 }
 
-const tracking = (ahead: number, behind: number) => ({
+const tracking = (aheadOids: string[], behindOids: string[]) => ({
   kind: "tracking",
-  ahead,
-  behind,
+  ahead: aheadOids.length,
+  behind: behindOids.length,
+  aheadOids,
+  behindOids,
 });
 
 describe("readSyncState", () => {
@@ -46,10 +48,10 @@ describe("readSyncState", () => {
   });
 
   it.each([
-    ["iguais", "c", "c", 0, 0],
-    ["à frente", "c", "a", 2, 0],
-    ["atrás", "a", "c", 0, 2],
-    ["divergente", "c", "d", 1, 1],
+    ["iguais", "c", "c", [], []],
+    ["à frente", "c", "a", ["c", "b"], []],
+    ["atrás", "a", "c", [], ["c", "b"]],
+    ["divergente", "c", "d", ["c"], ["d"]],
   ])("%s", async (_, head, upstream, ahead, behind) => {
     const state = await readSyncState(source(head, upstream));
     expect(state.sync).toEqual(tracking(ahead, behind));

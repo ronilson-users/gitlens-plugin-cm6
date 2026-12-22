@@ -29,7 +29,15 @@ export interface SyncSource {
 export type Sync =
   | { kind: "none" }
   | { kind: "publish" }
-  | { kind: "tracking"; ahead: number; behind: number }
+  | {
+      kind: "tracking";
+      ahead: number;
+      behind: number;
+      /** Commits só no local (para enviar). */
+      aheadOids: string[];
+      /** Commits só no upstream (para receber). */
+      behindOids: string[];
+    }
   | { kind: "unknown" };
 
 export interface SyncState {
@@ -92,7 +100,9 @@ async function countAheadBehind(
   head: string,
   upstream: string,
 ): Promise<Sync> {
-  if (head === upstream) return { kind: "tracking", ahead: 0, behind: 0 };
+  if (head === upstream) {
+    return { kind: "tracking", ahead: 0, behind: 0, aheadOids: [], behindOids: [] };
+  }
 
   const flags = new Map<string, number>();
   const nodes = new Map<string, CommitNode>();
@@ -125,13 +135,15 @@ async function countAheadBehind(
     }
   }
 
-  let ahead = 0;
-  let behind = 0;
-  for (const flag of flags.values()) {
-    if (flag === LOCAL) ahead++;
-    else if (flag === REMOTE) behind++;
+  const aheadOids: string[] = [];
+  const behindOids: string[] = [];
+  for (const [oid, flag] of flags) {
+    if (flag === LOCAL) aheadOids.push(oid);
+    else if (flag === REMOTE) behindOids.push(oid);
   }
+  const ahead = aheadOids.length;
+  const behind = behindOids.length;
   if (ahead > LIMIT || behind > LIMIT) return { kind: "unknown" };
 
-  return { kind: "tracking", ahead, behind };
+  return { kind: "tracking", ahead, behind, aheadOids, behindOids };
 }
