@@ -291,6 +291,28 @@ export class GitRepo {
     }
   }
 
+  /** Hash do commit atual; "" sem commits ou em caso de erro. */
+  async readHeadOid(): Promise<string> {
+    try {
+      return await git.resolveRef({ fs: this.fs, dir: this.dir, ref: "HEAD" });
+    } catch {
+      return "";
+    }
+  }
+
+  /**
+   * Checksum que o Git grava no fim do .git/index: muda com add/reset.
+   * Não usamos o mtime porque alguns provedores SAF não informam a data.
+   */
+  async readIndexSignature(): Promise<string> {
+    try {
+      const raw = await this.fs.promises.readFile(`${this.dir}/.git/index`);
+      return Array.from((raw as Uint8Array).slice(-20)).join(",");
+    } catch {
+      return "";
+    }
+  }
+
   /** Lista os nomes das branches locais (curtos, sem "refs/heads/"). */
   async listBranches(): Promise<string[]> {
     return git.listBranches({ fs: this.fs, dir: this.dir });

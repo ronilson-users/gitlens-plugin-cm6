@@ -293,6 +293,8 @@ export function mountChangesTiles(
     }
 
     stagedStore.set(cache.filter((r) => r.staged));
+    // add/reset do próprio plugin já está na tela: não recarrega tudo.
+    void headWatcher?.resyncIndex();
   }
 
   // Evita duas chamadas de reload() rodando git.statusMatrix() ao mesmo
@@ -337,6 +339,8 @@ export function mountChangesTiles(
       if (myToken !== renderToken) return;
       renderFull(rows);
       hasList = true;
+      // status() pode reescrever o index; isso não é mudança nova.
+      await headWatcher?.resyncIndex();
     } catch (err) {
       // Erro de reload obsoleto: ignora. Sem isso, o timeout de 15s
       // do fileSystem() polui o console com erro do repo antigo.

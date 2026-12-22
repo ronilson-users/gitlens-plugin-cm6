@@ -23,7 +23,8 @@ export class HeadWatcher {
   readonly store: Store<string | null>;
 
   private timer: ReturnType<typeof setInterval> | null = null;
-  private lastRaw: string | null = null;
+  private lastRef: string | null = null;
+  private lastIndex: string | null = null;
   private inFlight = false;
 
   constructor(
@@ -48,25 +49,34 @@ export class HeadWatcher {
   }
 
   /**
-   * Lê .git/HEAD agora, fora do intervalo do polling — usado no
-   * onSelected da SideBarApps API pra não esperar até `intervalMs`
-   * quando o usuário volta pra aba do plugin depois de mexer no
-   * terminal. Ignora chamadas sobrepostas (leitura anterior ainda em voo).
+   * Lê HEAD, hash do commit e checksum do index agora, fora do intervalo do
+   * polling. O store só muda se algum deles mudou: pega checkout, commit e
+   * add feitos no terminal. Ignora chamadas sobrepostas.
    */
   async tick(): Promise<void> {
     if (this.inFlight) return;
     this.inFlight = true;
     try {
-      const raw = await this.repo.readHeadRaw();
-      if (raw !== this.lastRaw) {
-        this.lastRaw = raw;
-        // Só notifica os subscribers (BranchTile, futuramente Changes/
-        // Staged) quando o conteúdo realmente mudou — não a cada tick.
-        this.store.set(raw);
+      const head = await this.repo.readHeadRaw();
+      const oid = await this.repo.readHeadOid();
+      const index = await this.repo.readIndexSignature();
+      const ref = `${head}|${oid}`;
+      if (ref !== this.lastRef || index !== this.lastIndex) {
+        this.lastRef = ref;
+        this.lastIndex = index;
+        this.store.set(`${ref}|${index}`);
       }
     } finally {
       this.inFlight = false;
     }
+  }
+
+  /**
+   * Aceita o index atual sem notificar. Chamado depois que o próprio plugin
+   * lê ou altera o index (status/add/reset), para não recarregar em loop.
+   */
+  async resyncIndex(): Promise<void> {
+    this.lastIndex = await this.repo.readIndexSignature();
   }
 
   destroy(): void {
