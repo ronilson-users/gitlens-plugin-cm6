@@ -4,6 +4,24 @@
   overflow-y: auto;
 }
 
+.gl-statusbar__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 10px;
+  vertical-align: middle;
+}
+
+// O SVG não traz tamanho próprio: sem isto ele ocupa a sidebar inteira.
+.gl-statusbar__icon {
+  display: inline-flex;
+
+  svg {
+    width: 12px;
+    height: 12px;
+  }
+}
+
 .gl-statusbar {
   flex-shrink: 0;
   display: flex;

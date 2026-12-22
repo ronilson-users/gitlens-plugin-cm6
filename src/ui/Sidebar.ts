@@ -6,6 +6,8 @@ import { GitRepo, DEFAULT_BRANCH_NAME } from "../core/git/gitRepo";
 import { Tile, TileOptions } from "./Tile";
 import { createLoading } from "./Loading";
 import { mountStatusBar, StatusBarHandle } from "./StatusBar";
+import { readSyncState } from "../core/git/syncState";
+import { createSyncSource } from "../core/git/syncSource";
 import { mountBranchTile } from "./BranchTile";
 import { mountChangesTiles, ChangesTilesHandle } from "./ChangesTile";
 import { mountAuthorTile } from "./AuthorTile";
@@ -98,6 +100,8 @@ export class Sidebar {
   private renderedReadyDir: string | null = null;
 
   private statusBarHandle: StatusBarHandle | null = null;
+  /** Relê branch e sincronização; null fora do estado "ready". */
+  private reloadSync: (() => void) | null = null;
   private contentEl: HTMLElement | null = null;
 
   /**
@@ -178,7 +182,6 @@ export class Sidebar {
 
       case "ready":
         this.contentEl.appendChild(this.renderReady(state.dir));
-        this.statusBarHandle.setStatus("Graph · Commits", "accent"); // exemplo fixo azul
         break;
     }
   }
@@ -295,6 +298,34 @@ private renderNotARepo(dir: string): HTMLElement {
     }
   }
 
+  /** Mantém a StatusBar em dia com o HEAD. Devolve o cleanup. */
+  private bindStatusBar(repo: GitRepo, watcher: HeadWatcher): () => void {
+    const bar = this.statusBarHandle;
+    const source = createSyncSource(repo);
+    let disposed = false;
+    let token = 0;
+
+    const reload = async (): Promise<void> => {
+      const mine = ++token;
+      try {
+        const state = await readSyncState(source);
+        if (!disposed && mine === token) bar?.showSync(state);
+      } catch (err) {
+        console.warn("[GitLens] statusbar:", err);
+      }
+    };
+
+    const unsubscribe = watcher.store.subscribe(() => void reload());
+    this.reloadSync = () => void reload();
+    void reload();
+
+    return () => {
+      disposed = true;
+      this.reloadSync = null;
+      unsubscribe();
+    };
+  }
+
   private renderReady(dir: string): HTMLElement {
     const wrapper = document.createElement("div");
     wrapper.className = "gl-ready";
@@ -304,6 +335,7 @@ private renderNotARepo(dir: string): HTMLElement {
 
     this.headWatcher = new HeadWatcher(repo);
     if (this.isVisible) this.headWatcher.start();
+    this.cleanups.push(this.bindStatusBar(repo, this.headWatcher));
 
     // ActiveFileWatcher vive no mesmo escopo do HeadWatcher: só existe
     // enquanto estamos em "ready". Não depende de isVisible porque não
@@ -666,6 +698,8 @@ private renderNotARepo(dir: string): HTMLElement {
     // fechada — sem isso, Changes/Staged só atualizam se o HEAD mudou,
     // se houve um "save-file" pelo editor, ou refresh manual.
     void this.changesHandle?.reload();
+    // Push/fetch no terminal não mudam o HEAD.
+    this.reloadSync?.();
   }
 
   destroy(): void {
