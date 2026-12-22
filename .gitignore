@@ -33,6 +33,9 @@ plugin.zip
 setup-commitizen.sh
 github-sync.sh
 .gitkeep
-.TESTE/
+
 dist/
 pack-zip.js
+.claude/
+.agents/
+skills-lock.json
