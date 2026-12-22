@@ -39,6 +39,24 @@ describe("commitGraphView", () => {
     expect(container.textContent).toContain("commit f");
   });
 
+  it("filtra pela busca e volta ao grafo ao limpar", async () => {
+    const container = document.createElement("div");
+    await createCommitGraphView(container).load(repo);
+    const search = container.querySelector("input")!;
+    const type = (value: string) => {
+      search.value = value;
+      search.dispatchEvent(new Event("input"));
+    };
+
+    type("commit f");
+    expect(container.querySelectorAll("svg")).toHaveLength(1);
+    expect(container.querySelectorAll("path")).toHaveLength(0);
+    expect(container.textContent).toContain("1 de 3 commits");
+
+    type("");
+    expect(container.querySelectorAll("svg")).toHaveLength(3);
+  });
+
   it("abre e fecha os detalhes ao tocar no commit", async () => {
     const container = document.createElement("div");
     await createCommitGraphView(container).load(repo);

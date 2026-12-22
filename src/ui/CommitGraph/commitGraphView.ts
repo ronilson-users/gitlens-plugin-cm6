@@ -4,8 +4,10 @@
 // calcula o layout (graphLayout.ts) e desenha uma linha por commit.
 
 import type { ChangedFile, CommitInfo, GitRepo } from "../../core/git/gitRepo";
+import { groupContributors } from "../../core/git/contributors";
 import { createAvatar } from "../avatar";
 import { collapseContext, diffLines } from "./diff";
+import { isFiltering, matchesCommit, type GraphFilter } from "./graphFilter";
 import { layoutGraph, sortCommits, type GraphRow } from "./graphLayout";
 
 export type GraphSource = Pick<GitRepo, "listBranches" | "log" | "changedFiles" | "fileVersions"> &
@@ -302,6 +304,8 @@ function renderDetails(
 
 export function createCommitGraphView(container: HTMLElement) {
   let token = 0;
+  // Sobrevive ao "carregar mais" e a fechar/abrir a página.
+  const filter: GraphFilter = { query: "", author: "" };
 
   async function load(repo: GraphSource | null, depth = PAGE_SIZE): Promise<void> {
     const myToken = ++token;
@@ -324,8 +328,9 @@ export function createCommitGraphView(container: HTMLElement) {
       }
 
       const width = Math.max(...rows.map((r) => r.width));
-      const list = document.createDocumentFragment();
-      for (const row of rows) {
+      const list = el("div", "");
+
+      const renderItem = (row: GraphRow<CommitInfo>, width: number): HTMLElement => {
         const item = el("div", "");
         const oid = row.commit.oid;
         const labels: RowLabels = {
@@ -349,15 +354,69 @@ export function createCommitGraphView(container: HTMLElement) {
           }
         });
         item.appendChild(line);
-        list.appendChild(item);
-      }
+        return item;
+      };
 
+      const count = el("div", "font-size:11px;opacity:0.6;");
+      const renderList = () => {
+        const filtering = isFiltering(filter);
+        const shown = filtering
+          ? rows.filter((r) => matchesCommit(r.commit, filter, { refs, tags }))
+          : rows;
+        // Com filtro, só o ponto: esconder commits quebraria as linhas.
+        list.replaceChildren(
+          ...shown.map((r) =>
+            filtering
+              ? renderItem({ ...r, lane: 0, width: 1, segments: [] }, 1)
+              : renderItem(r, width),
+          ),
+        );
+        count.textContent = filtering
+          ? `${shown.length} de ${rows.length} commits`
+          : `${rows.length} commits`;
+        if (filtering && shown.length === 0) {
+          list.appendChild(
+            el("p", "padding:16px;text-align:center;", `Nada encontrado em ${rows.length} commits carregados.`),
+          );
+        }
+      };
+
+      const fieldStyle =
+        "width:100%;box-sizing:border-box;padding:8px;margin-bottom:6px;border-radius:6px;" +
+        "border:1px solid var(--border-color);background:var(--primary-color);color:var(--primary-text-color);";
+      const toolbar = el("div", "position:sticky;top:0;z-index:1;padding:8px;background:var(--secondary-color);");
+      const search = el("input", fieldStyle) as HTMLInputElement;
+      search.type = "search";
+      search.placeholder = "Buscar mensagem, autor, hash, branch ou tag";
+      search.value = filter.query;
+      search.addEventListener("input", () => {
+        filter.query = search.value;
+        renderList();
+      });
+
+      const authors = groupContributors(rows.map((r) => ({ commit: r.commit })));
+      const select = el("select", fieldStyle) as HTMLSelectElement;
+      select.appendChild(new Option("Todos os autores", ""));
+      for (const a of authors) {
+        if (a.email) select.appendChild(new Option(`${a.name} (${a.commits})`, a.email));
+      }
+      if (!authors.some((a) => a.email === filter.author)) filter.author = "";
+      select.value = filter.author;
+      select.addEventListener("change", () => {
+        filter.author = select.value;
+        renderList();
+      });
+
+      toolbar.append(search, select, count);
+      renderList();
+
+      const nodes: HTMLElement[] = [toolbar, list];
       if (hasMore) {
         const more = el("button", "display:block;margin:12px auto;padding:8px 16px;", "Load more");
         more.addEventListener("click", () => void load(repo, depth + PAGE_SIZE));
-        list.appendChild(more);
+        nodes.push(more);
       }
-      container.replaceChildren(list);
+      container.replaceChildren(...nodes);
     } catch (err) {
       if (myToken !== token) return;
       console.error("[CommitGraph] failed to load:", err);
