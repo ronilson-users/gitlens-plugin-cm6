@@ -7,6 +7,7 @@
 import { Tile } from "./Tile";
 import { GitRepo, type RemoteInfo } from "../core/git/gitRepo";
 import { fetchBranch } from "../core/git/fetchBranch";
+import { pullBranch } from "../core/git/pullBranch";
 import { renderCommitEmpty } from "./commitItem";
 import { notifyError, notifySuccess, notifyGitError, notifyWarning } from "./notify";
 import { ICON_CLOUD, ICON_PLUS, ICON_TRASH } from "./icons";
@@ -63,7 +64,29 @@ export function mountRemoteTile(
     }
   }
 
-  toolbar.append(countEl, fetchBtn, newRemoteBtn);
+  const pullBtn = document.createElement("button");
+  pullBtn.type = "button";
+  pullBtn.className = "gl-btn gl-btn--secondary";
+  pullBtn.textContent = "Pull";
+  pullBtn.addEventListener("click", () => void runPull());
+
+  async function runPull(): Promise<void> {
+    pullBtn.disabled = true;
+    pullBtn.textContent = "Recebendo...";
+    try {
+      const count = await pullBranch(repo);
+      notifySuccess(count ? `Pull concluído: ${count} commit(s).` : "Já está atualizado.");
+    } catch (err) {
+      notifyError((err as Error).message);
+    } finally {
+      // O fetch pode ter trazido algo mesmo quando o pull para.
+      onSynced?.();
+      pullBtn.disabled = false;
+      pullBtn.textContent = "Pull";
+    }
+  }
+
+  toolbar.append(countEl, fetchBtn, pullBtn, newRemoteBtn);
 
   // ---- Formulário "Novo remote" --------------------------------------
   const form = document.createElement("div");

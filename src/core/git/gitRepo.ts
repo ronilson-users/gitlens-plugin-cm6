@@ -380,6 +380,37 @@ export class GitRepo {
   }
 
   /**
+   * Avança a branch atual até `target`, que deve descender do HEAD (quem
+   * chama confere). Grava só os arquivos que diferem; a ref muda por último,
+   * então uma falha no checkout não move a branch.
+   */
+  async fastForward(target: string): Promise<void> {
+    const branch = await this.currentBranch();
+    if (branch === null) throw new Error("HEAD solto: troque para uma branch.");
+
+    const changes = await this.diffTrees(target, "HEAD");
+    if (changes.length > 0) {
+      await git.checkout({
+        fs: this.fs,
+        dir: this.dir,
+        ref: target,
+        filepaths: changes.map((f) => f.path),
+        noUpdateHead: true,
+      });
+      await this.removeEmptyDirs(
+        changes.filter((f) => f.status === "deleted").map((f) => f.path),
+      );
+    }
+    await git.writeRef({
+      fs: this.fs,
+      dir: this.dir,
+      ref: `refs/heads/${branch}`,
+      value: target,
+      force: true,
+    });
+  }
+
+  /**
    * Com `filepaths`, o isomorphic-git apaga os arquivos mas pode deixar as
    * pastas vazias. Sobe a partir de cada arquivo apagado e remove só o que
    * estiver realmente vazio.
