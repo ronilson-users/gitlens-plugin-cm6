@@ -13,7 +13,7 @@ let running = false;
 
 /** Uma operação de rede por vez. */
 export async function exclusive<T>(run: () => Promise<T>): Promise<T> {
-  if (running) throw new Error("Já há uma operação de rede em andamento.");
+  if (running) throw new Error("A network operation is already running.");
   running = true;
   try {
     return await run();
@@ -28,7 +28,7 @@ export async function networkTarget(repo: GitRepo) {
   const base = { fs: window.fs, dir: repo.dir };
 
   const branch = await repo.currentBranch();
-  if (branch === null) throw new Error("HEAD solto: troque para uma branch.");
+  if (branch === null) throw new Error("Detached HEAD: switch to a branch.");
 
   const configured = await git.getConfig({
     ...base,
@@ -36,8 +36,8 @@ export async function networkTarget(repo: GitRepo) {
   });
   const remote = configured && configured !== "." ? configured : "origin";
   const url = (await repo.listRemotes()).find((r) => r.remote === remote)?.url;
-  if (!url) throw new Error(`Remote "${remote}" não configurado.`);
-  if (!httpsHost(url)) throw new Error("Só remotes HTTPS são suportados.");
+  if (!url) throw new Error(`Remote "${remote}" is not configured.`);
+  if (!httpsHost(url)) throw new Error("Only HTTPS remotes are supported.");
 
   return {
     base,
@@ -64,7 +64,7 @@ export async function fetchBranch(repo: GitRepo): Promise<void> {
         tags: false,
       });
     } catch (err) {
-      throw describeNetworkError(err, "Falha no fetch.");
+      throw describeNetworkError(err, "Fetch failed.");
     }
   });
 }
@@ -73,15 +73,15 @@ export function describeNetworkError(err: unknown, fallback: string): Error {
   const e = err as { code?: string; data?: { statusCode?: number }; message?: string };
   const status = e.data?.statusCode;
   if (e.code === "UserCanceledError" || status === 401) {
-    return new Error("Token ausente ou recusado. Confira nas Configurações.");
+    return new Error("Token missing or rejected. Check it in Settings.");
   }
-  if (status === 403) return new Error("O token não tem permissão para isso.");
-  if (status === 404) return new Error("Repositório não encontrado no servidor.");
+  if (status === 403) return new Error("The token does not have permission for this.");
+  if (status === 404) return new Error("Repository not found on the server.");
   if (status && status >= 300 && status < 400) {
-    return new Error("O servidor redirecionou. Atualize a URL do remote.");
+    return new Error("The server redirected. Update the remote URL.");
   }
   if (e.code === "PushRejectedError") {
-    return new Error("Push recusado: o remoto tem commits novos. Faça pull antes.");
+    return new Error("Push rejected: the remote has new commits. Pull first.");
   }
   return new Error(e.message ?? fallback);
 }

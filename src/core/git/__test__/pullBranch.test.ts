@@ -32,8 +32,8 @@ describe("pullBranch", () => {
   });
 
   it.each([
-    ["mudanças locais", repo(0, 1, true), "não commitadas"],
-    ["divergência", repo(1, 1), "divergiram"],
+    ["mudanças locais", repo(0, 1, true), "uncommitted changes"],
+    ["divergência", repo(1, 1), "diverged"],
   ])("para com %s", async (_, r, message) => {
     await expect(pull(r)).rejects.toThrow(message);
     expect(r.fastForward).not.toHaveBeenCalled();

@@ -51,7 +51,7 @@ describe("commitGraphView", () => {
     type("commit f");
     expect(container.querySelectorAll("svg")).toHaveLength(1);
     expect(container.querySelectorAll("path")).toHaveLength(0);
-    expect(container.textContent).toContain("1 de 3 commits");
+    expect(container.textContent).toContain("1 of 3 commits");
 
     type("");
     expect(container.querySelectorAll("svg")).toHaveLength(3);
@@ -126,7 +126,7 @@ describe("commitGraphView", () => {
       }),
     });
     expect([...container.querySelectorAll("b")].map((m) => m.textContent)).toEqual(["↓", "↑"]);
-    expect(container.textContent).toContain("↑1 para enviar · ↓1 para receber");
+    expect(container.textContent).toContain("↑1 to push · ↓1 to pull");
   });
 
   it("avisa quando a branch não foi publicada", async () => {
@@ -135,7 +135,7 @@ describe("commitGraphView", () => {
       ...repo,
       syncState: async () => ({ label: "main", detached: false, sync: { kind: "publish" } }),
     });
-    expect(container.textContent).toContain("Branch não publicada");
+    expect(container.textContent).toContain("Branch not published");
   });
 
   it("segue sem branch atual nem tags se a fonte falhar", async () => {

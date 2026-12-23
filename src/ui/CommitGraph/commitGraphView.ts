@@ -85,9 +85,9 @@ function syncSummary(state: SyncState | null): string {
   if (!state) return "";
   const { sync } = state;
   if (sync?.kind === "none") return "";
-  if (sync?.kind === "publish") return "Branch não publicada";
-  if (sync?.kind !== "tracking") return "Não foi possível calcular os pendentes.";
-  return `↑${sync.ahead} para enviar · ↓${sync.behind} para receber (desde o último fetch)`;
+  if (sync?.kind === "publish") return "Branch not published";
+  if (sync?.kind !== "tracking") return "Could not calculate pending commits.";
+  return `↑${sync.ahead} to push · ↓${sync.behind} to pull (since last fetch)`;
 }
 
 function el(tagName: string, style: string, text?: string): HTMLElement {
@@ -159,7 +159,7 @@ function renderRow(row: GraphRow<CommitInfo>, width: number, labels: RowLabels):
   }
   if (labels.mark) {
     const mark = el("b", `color:${color};`, labels.mark);
-    mark.title = labels.mark === "↑" ? "Para enviar" : "Para receber";
+    mark.title = labels.mark === "↑" ? "To push" : "To pull";
     title.appendChild(mark);
   }
   title.appendChild(el("span", "overflow:hidden;text-overflow:ellipsis;", commit.message.split("\n")[0]));
@@ -399,11 +399,11 @@ export function createCommitGraphView(container: HTMLElement) {
           ),
         );
         count.textContent = filtering
-          ? `${shown.length} de ${rows.length} commits`
+          ? `${shown.length} of ${rows.length} commits`
           : `${rows.length} commits`;
         if (filtering && shown.length === 0) {
           list.appendChild(
-            el("p", "padding:16px;text-align:center;", `Nada encontrado em ${rows.length} commits carregados.`),
+            el("p", "padding:16px;text-align:center;", `No matches in ${rows.length} loaded commits.`),
           );
         }
       };
@@ -414,7 +414,7 @@ export function createCommitGraphView(container: HTMLElement) {
       const toolbar = el("div", "position:sticky;top:0;z-index:1;padding:8px;background:var(--secondary-color);");
       const search = el("input", fieldStyle) as HTMLInputElement;
       search.type = "search";
-      search.placeholder = "Buscar mensagem, autor, hash, branch ou tag";
+      search.placeholder = "Search message, author, hash, branch or tag";
       search.value = filter.query;
       search.addEventListener("input", () => {
         filter.query = search.value;
@@ -423,7 +423,7 @@ export function createCommitGraphView(container: HTMLElement) {
 
       const authors = groupContributors(rows.map((r) => ({ commit: r.commit })));
       const select = el("select", fieldStyle) as HTMLSelectElement;
-      select.appendChild(new Option("Todos os autores", ""));
+      select.appendChild(new Option("All authors", ""));
       for (const a of authors) {
         if (a.email) select.appendChild(new Option(`${a.name} (${a.commits})`, a.email));
       }
