@@ -11,7 +11,8 @@ import { pullBranch } from "../core/git/pullBranch";
 import { pushBranch } from "../core/git/pushBranch";
 import { renderCommitEmpty } from "./commitItem";
 import { notifyError, notifySuccess, notifyGitError, notifyWarning } from "./notify";
-import { ICON_CLOUD, ICON_PLUS, ICON_TRASH } from "./icons";
+import { ICON_CLOUD } from "./icons";
+import { openFileMenu } from "./fileMenu";
 
 const MAX_REMOTES = 1;
 
@@ -35,81 +36,53 @@ export function mountRemoteTile(
   countEl.className = "gl-tags-toolbar__count";
   countEl.textContent = "—";
 
-  const newRemoteBtn = document.createElement("button");
-  newRemoteBtn.type = "button";
-  newRemoteBtn.className = "gl-changes-toolbar__btn";
-  newRemoteBtn.title = "Novo remote";
-  newRemoteBtn.setAttribute("aria-label", "Novo remote");
-  newRemoteBtn.setAttribute("aria-expanded", "false");
-  newRemoteBtn.innerHTML = ICON_PLUS;
-  newRemoteBtn.addEventListener("click", () => toggleForm());
-
-  const fetchBtn = document.createElement("button");
-  fetchBtn.type = "button";
-  fetchBtn.className = "gl-btn gl-btn--secondary";
-  fetchBtn.textContent = "Fetch";
-  fetchBtn.addEventListener("click", () => void runFetch());
-
-  async function runFetch(): Promise<void> {
-    fetchBtn.disabled = true;
-    fetchBtn.textContent = "Buscando...";
+  // Uma operação de rede por vez; o andamento aparece no lugar da contagem.
+  let busy = false;
+  async function runNetwork(label: string, op: () => Promise<void>): Promise<void> {
+    if (busy) {
+      notifyWarning("Aguarde a operação em andamento.");
+      return;
+    }
+    busy = true;
+    const before = countEl.textContent;
+    countEl.textContent = label;
     try {
+      await op();
+    } catch (err) {
+      notifyError((err as Error).message);
+    } finally {
+      busy = false;
+      countEl.textContent = before;
+    }
+  }
+
+  const runFetch = () =>
+    runNetwork("Buscando...", async () => {
       await fetchBranch(repo);
       notifySuccess("Fetch concluído.");
       onSynced?.();
-    } catch (err) {
-      notifyError((err as Error).message);
-    } finally {
-      fetchBtn.disabled = false;
-      fetchBtn.textContent = "Fetch";
-    }
-  }
+    });
 
-  const pullBtn = document.createElement("button");
-  pullBtn.type = "button";
-  pullBtn.className = "gl-btn gl-btn--secondary";
-  pullBtn.textContent = "Pull";
-  pullBtn.addEventListener("click", () => void runPull());
+  const runPull = () =>
+    runNetwork("Recebendo...", async () => {
+      try {
+        const count = await pullBranch(repo);
+        notifySuccess(count ? `Pull concluído: ${count} commit(s).` : "Já está atualizado.");
+      } finally {
+        // O fetch pode ter trazido algo mesmo quando o pull para.
+        onSynced?.();
+      }
+    });
 
-  async function runPull(): Promise<void> {
-    pullBtn.disabled = true;
-    pullBtn.textContent = "Recebendo...";
-    try {
-      const count = await pullBranch(repo);
-      notifySuccess(count ? `Pull concluído: ${count} commit(s).` : "Já está atualizado.");
-    } catch (err) {
-      notifyError((err as Error).message);
-    } finally {
-      // O fetch pode ter trazido algo mesmo quando o pull para.
-      onSynced?.();
-      pullBtn.disabled = false;
-      pullBtn.textContent = "Pull";
-    }
-  }
-
-  const pushBtn = document.createElement("button");
-  pushBtn.type = "button";
-  pushBtn.className = "gl-btn gl-btn--secondary";
-  pushBtn.textContent = "Push";
-  pushBtn.addEventListener("click", () => void runPush());
-
-  async function runPush(): Promise<void> {
-    pushBtn.disabled = true;
-    pushBtn.textContent = "Enviando...";
-    try {
+  const runPush = () =>
+    runNetwork("Enviando...", async () => {
       if (await pushBranch(repo, (q) => window.confirm(q))) {
         notifySuccess("Push concluído.");
         onSynced?.();
       }
-    } catch (err) {
-      notifyError((err as Error).message);
-    } finally {
-      pushBtn.disabled = false;
-      pushBtn.textContent = "Push";
-    }
-  }
+    });
 
-  toolbar.append(countEl, fetchBtn, pullBtn, pushBtn, newRemoteBtn);
+  toolbar.append(countEl);
 
   // ---- Formulário "Novo remote" --------------------------------------
   const form = document.createElement("div");
@@ -147,21 +120,15 @@ export function mountRemoteTile(
   form.append(nameInput, urlInput, formActions);
 
   function openForm(): void {
+    tile.toggle(true);
     form.hidden = false;
-    newRemoteBtn.setAttribute("aria-expanded", "true");
     nameInput.focus();
   }
 
   function closeForm(): void {
     form.hidden = true;
-    newRemoteBtn.setAttribute("aria-expanded", "false");
     nameInput.value = "";
     urlInput.value = "";
-  }
-
-  function toggleForm(): void {
-    if (form.hidden) openForm();
-    else closeForm();
   }
 
   let adding = false;
@@ -224,6 +191,7 @@ export function mountRemoteTile(
       if (myToken !== renderToken) return;
       console.error("[RemoteTile] listRemotes falhou:", err);
       tile.setBadge(null);
+      tile.setMenu(null);
       countEl.textContent = "erro";
       listEl.innerHTML = "";
       listEl.appendChild(renderCommitEmpty("Não foi possível carregar os remotes."));
@@ -238,12 +206,20 @@ export function mountRemoteTile(
 
     remoteCount = remotes.length;
     const full = remoteCount >= MAX_REMOTES;
-    newRemoteBtn.style.display = full ? "none" : "";
     if (full) closeForm();
+    tile.setMenu(() =>
+      remotes.length === 0
+        ? [{ label: "Novo remote", run: openForm }]
+        : [
+            { label: "Fetch", run: () => void runFetch() },
+            { label: "Pull", run: () => void runPull() },
+            { label: "Push", run: () => void runPush() },
+          ],
+    );
 
     if (remotes.length === 0) {
       listEl.appendChild(
-        renderCommitEmpty('Nenhum remote configurado. Toque em "+" pra adicionar um.'),
+        renderCommitEmpty('Nenhum remote configurado. Toque em "⋮" pra adicionar um.'),
       );
       return;
     }
@@ -276,15 +252,20 @@ export function mountRemoteTile(
 
     body.append(name, meta);
 
-    const delBtn = document.createElement("button");
-    delBtn.type = "button";
-    delBtn.className = "gl-tags-item__action gl-tags-item__action--delete";
-    delBtn.title = `Remover "${remote.remote}"`;
-    delBtn.setAttribute("aria-label", `Remover remote ${remote.remote}`);
-    delBtn.innerHTML = ICON_TRASH;
-    delBtn.addEventListener("click", () => void handleDelete(remote, li, delBtn));
+    const menuBtn = document.createElement("button");
+    menuBtn.type = "button";
+    menuBtn.className = "gl-tags-item__action";
+    menuBtn.textContent = "⋮";
+    menuBtn.title = "Mais ações";
+    menuBtn.setAttribute("aria-label", `Ações do remote ${remote.remote}`);
+    menuBtn.style.color = "var(--text-primary)";
+    menuBtn.addEventListener("click", () =>
+      openFileMenu(menuBtn, [
+        { label: "Remover remote", run: () => void handleDelete(remote, li, menuBtn) },
+      ]),
+    );
 
-    li.append(icon, body, delBtn);
+    li.append(icon, body, menuBtn);
     return li;
   }
 
