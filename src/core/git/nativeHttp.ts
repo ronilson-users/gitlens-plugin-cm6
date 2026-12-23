@@ -69,6 +69,10 @@ export function createNativeHttp(
         responseType: "arraybuffer",
         timeout: TIMEOUT,
       };
+      // Um redirecionamento não pode levar o token para outro host.
+      if (Object.keys(headers).some((h) => h.toLowerCase() === "authorization")) {
+        options.followRedirect = false;
+      }
       if (body) {
         options.serializer = "raw";
         options.data = await collect(body);

@@ -1,19 +1,12 @@
 // ui/RemoteTile.ts
 //
-// Lista de remotes configurados no repositório (list/add/delete —
-// tudo local, só mexe em `.git/config`, sem rede).
-//
-// Fetch/push/pull ficam FORA por enquanto: GitRepo.push()/pull() já
-// existem e já aceitam corsProxy, mas contra um host real (GitHub,
-// GitLab...) a maioria bloqueia CORS pro protocolo smart HTTP — sem um
-// proxy configurado (o público do isomorphic-git é só pra teste, não
-// pra uso real) e sem UI de credenciais ainda, um botão "Push" aqui
-// falharia pra quase todo mundo. Melhor não prometer um botão que não
-// funciona do que ter um "confuso" — mesmo raciocínio que evitou a
-// criação de tag ficar travada antes da API ser confirmada.
+// Lista de remotes configurados no repositório (list/add/delete, só em
+// `.git/config`) e o botão de fetch. Pull e push: ver
+// docs/plano-fetch-pull-push.md.
 
 import { Tile } from "./Tile";
 import { GitRepo, type RemoteInfo } from "../core/git/gitRepo";
+import { fetchBranch } from "../core/git/fetchBranch";
 import { renderCommitEmpty } from "./commitItem";
 import { notifyError, notifySuccess, notifyGitError, notifyWarning } from "./notify";
 import { ICON_CLOUD, ICON_PLUS, ICON_TRASH } from "./icons";
@@ -25,7 +18,11 @@ export interface RemoteTileHandle {
   reload: () => Promise<void>;
 }
 
-export function mountRemoteTile(tile: Tile, repo: GitRepo): RemoteTileHandle {
+export function mountRemoteTile(
+  tile: Tile,
+  repo: GitRepo,
+  onSynced?: () => void,
+): RemoteTileHandle {
   const wrapper = document.createElement("div");
   wrapper.className = "gl-remote";
 
@@ -45,7 +42,28 @@ export function mountRemoteTile(tile: Tile, repo: GitRepo): RemoteTileHandle {
   newRemoteBtn.innerHTML = ICON_PLUS;
   newRemoteBtn.addEventListener("click", () => toggleForm());
 
-  toolbar.append(countEl, newRemoteBtn);
+  const fetchBtn = document.createElement("button");
+  fetchBtn.type = "button";
+  fetchBtn.className = "gl-btn gl-btn--secondary";
+  fetchBtn.textContent = "Fetch";
+  fetchBtn.addEventListener("click", () => void runFetch());
+
+  async function runFetch(): Promise<void> {
+    fetchBtn.disabled = true;
+    fetchBtn.textContent = "Buscando...";
+    try {
+      await fetchBranch(repo);
+      notifySuccess("Fetch concluído.");
+      onSynced?.();
+    } catch (err) {
+      notifyError((err as Error).message);
+    } finally {
+      fetchBtn.disabled = false;
+      fetchBtn.textContent = "Fetch";
+    }
+  }
+
+  toolbar.append(countEl, fetchBtn, newRemoteBtn);
 
   // ---- Formulário "Novo remote" --------------------------------------
   const form = document.createElement("div");

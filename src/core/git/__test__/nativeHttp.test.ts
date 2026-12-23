@@ -48,6 +48,14 @@ describe("createNativeHttp", () => {
     expect(await read(res.body)).toEqual([9, 0, 255]);
   });
 
+  it("com token não segue redirecionamento", async () => {
+    const { http, calls } = fake({ status: 200 });
+    await http.request({ url, headers: { Authorization: "Basic x" } });
+    await http.request({ url });
+    expect(calls[0].options.followRedirect).toBe(false);
+    expect(calls[1].options).not.toHaveProperty("followRedirect");
+  });
+
   it("GET não manda corpo", async () => {
     const { http, calls } = fake({ status: 200 });
     await http.request({ url });

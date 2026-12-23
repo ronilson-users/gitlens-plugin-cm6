@@ -545,7 +545,10 @@ private renderNotARepo(dir: string): HTMLElement {
       highlightOpen: true,
     });
     wrapper.appendChild(remoteTile.element);
-    const remoteHandle = mountRemoteTile(remoteTile, repo);
+    // Fetch muda só refs/remotes: o HeadWatcher não vê.
+    const remoteHandle = mountRemoteTile(remoteTile, repo, () =>
+      this.reloadSync?.(),
+    );
     this.cleanups.push(remoteHandle.unsubscribe);
 
     //  ---------------------------------------------------------------
