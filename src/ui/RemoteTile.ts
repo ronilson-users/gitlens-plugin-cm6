@@ -8,6 +8,7 @@ import { Tile } from "./Tile";
 import { GitRepo, type RemoteInfo } from "../core/git/gitRepo";
 import { fetchBranch } from "../core/git/fetchBranch";
 import { pullBranch } from "../core/git/pullBranch";
+import { pushBranch } from "../core/git/pushBranch";
 import { renderCommitEmpty } from "./commitItem";
 import { notifyError, notifySuccess, notifyGitError, notifyWarning } from "./notify";
 import { ICON_CLOUD, ICON_PLUS, ICON_TRASH } from "./icons";
@@ -86,7 +87,29 @@ export function mountRemoteTile(
     }
   }
 
-  toolbar.append(countEl, fetchBtn, pullBtn, newRemoteBtn);
+  const pushBtn = document.createElement("button");
+  pushBtn.type = "button";
+  pushBtn.className = "gl-btn gl-btn--secondary";
+  pushBtn.textContent = "Push";
+  pushBtn.addEventListener("click", () => void runPush());
+
+  async function runPush(): Promise<void> {
+    pushBtn.disabled = true;
+    pushBtn.textContent = "Enviando...";
+    try {
+      if (await pushBranch(repo, (q) => window.confirm(q))) {
+        notifySuccess("Push concluído.");
+        onSynced?.();
+      }
+    } catch (err) {
+      notifyError((err as Error).message);
+    } finally {
+      pushBtn.disabled = false;
+      pushBtn.textContent = "Push";
+    }
+  }
+
+  toolbar.append(countEl, fetchBtn, pullBtn, pushBtn, newRemoteBtn);
 
   // ---- Formulário "Novo remote" --------------------------------------
   const form = document.createElement("div");
