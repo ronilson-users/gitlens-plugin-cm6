@@ -1,10 +1,19 @@
 // main.ts
 import plugin from "../plugin.json";
 import { Sidebar } from "./ui/Sidebar";
-import { createCommitsGraphPage, type CommitsGraphPage } from "./ui/CommitsGraphPage";
+import {
+  createCommitsGraphPage,
+  type CommitsGraphPage,
+} from "./ui/CommitsGraphPage";
 import { FIELDS } from "./ui/SettingsPage";
 import { settingsStore, type GitlensConfig } from "./utils/settingsStore";
-import { saveToken, type TokenKey } from "./utils/tokenStore";
+import {
+  saveToken,
+  migrateTokens,
+  setSecretStore,
+  type SecretStore,
+  type TokenKey,
+} from "./utils/tokenStore";
 import { setupGitEnv } from "./utils/setupGitEnv";
 import { registerPaletteCommand } from "./utils/paletteCommand";
 import { notifyGitError } from "./ui/notify"; // ajuste o path se necessário
@@ -29,8 +38,6 @@ interface CommandDescriptor {
   bindKey?: string | { win?: string; linux?: string; mac?: string };
   exec: (view?: unknown, args?: unknown) => boolean | void;
 }
-
-
 
 interface Commands {
   addCommand(descriptor: CommandDescriptor): void;
@@ -413,8 +420,13 @@ class GitlensPlugin {
       list,
       cb: (key: string, value: unknown) => {
         if (isTokenKey(key)) {
-          void saveToken(key, String(value ?? ""));
-          return;
+          void saveToken(key, String(value ?? "")).then((ok) => {
+            if (!ok)
+              window.toast?.(
+                "Não foi possível salvar o token com segurança.",
+                3000,
+              );
+          });
         }
 
         const field = FIELDS.find((f) => f.key === key);
@@ -483,14 +495,18 @@ if (window.acode) {
   const acodePlugin = new GitlensPlugin();
 
   acode.setPluginInit(
-    plugin.id,
-    async (baseUrl, $page, { cacheFileUrl, cacheFile }) => {
-      acodePlugin.baseUrl = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
-      await acodePlugin.init($page, cacheFile, cacheFileUrl);
-    },
-    // ⚠️ Acesso via getter da instância (não é método).
-    acodePlugin.setting,
-  );
+  plugin.id,
+  async (baseUrl, $page, options) => {
+    const { cacheFileUrl, cacheFile, ctx } = options as typeof options & {
+      ctx?: SecretStore;
+    };
+    setSecretStore(ctx);
+    void migrateTokens();
+    acodePlugin.baseUrl = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+    await acodePlugin.init($page, cacheFile, cacheFileUrl);
+  },
+  acodePlugin.setting,
+);
 
   acode.setPluginUnmount(plugin.id, () => {
     void acodePlugin.destroy();
