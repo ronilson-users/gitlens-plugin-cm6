@@ -13,33 +13,33 @@ import type { GitRepo } from "./gitRepo";
  */
 export async function pushBranch(
   repo: GitRepo,
-  confirm: (question: string) => boolean,
+  confirm: (question: string) => boolean | Promise<boolean>,
 ): Promise<boolean> {
   return exclusive(async () => {
     const { base, branch, remote, configured, network } = await networkTarget(repo);
-    if (configured === ".") throw new Error("O upstream é uma branch local.");
+    if (configured === ".") throw new Error("The upstream is a local branch.");
 
     const { sync } = await repo.syncState();
     let question: string;
     if (sync?.kind === "publish") {
-      question = `Publicar a branch "${branch}" em ${remote}?`;
+      question = `Publish branch "${branch}" to ${remote}?`;
     } else if (sync?.kind === "tracking") {
-      if (sync.behind > 0) throw new Error("Há commits para receber. Faça pull antes.");
-      if (sync.ahead === 0) throw new Error("Nada para enviar.");
-      question = `Enviar ${sync.ahead} commit(s) de "${branch}" para ${remote}?`;
+      if (sync.behind > 0) throw new Error("There are commits to receive. Pull first.");
+      if (sync.ahead === 0) throw new Error("Nothing to push.");
+      question = `Push ${sync.ahead} commit(s) from "${branch}" to ${remote}?`;
     } else if (sync?.kind === "unknown") {
-      question = `Enviar a branch "${branch}" para ${remote}?`;
+      question = `Push branch "${branch}" to ${remote}?`;
     } else {
-      throw new Error("Nada para enviar.");
+      throw new Error("Nothing to push.");
     }
-    if (!confirm(question)) return false;
+    if (!(await confirm(question))) return false;
 
     const merge = await git.getConfig({ ...base, path: `branch.${branch}.merge` });
     const remoteRef = merge ?? `refs/heads/${branch}`;
     try {
       await git.push({ ...base, ...network, remote, ref: branch, remoteRef });
     } catch (err) {
-      throw describeNetworkError(err, "Falha no push.");
+      throw describeNetworkError(err, "Push failed.");
     }
 
     // Primeira publicação: grava o upstream, como o `push -u`.

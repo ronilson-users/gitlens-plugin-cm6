@@ -52,6 +52,7 @@ import { createLoading } from "./Loading";
 import { notifyGitError } from "./notify";
 import { getStatusSymbolAndColor } from "./StatusMap";
 import { openFileMenu, closeFileMenu, type FileMenuItem } from "./fileMenu";
+import { askConfirm } from "./confirmDialog";
 import pathUtil from "../Fs/path";
 import { setOpenIntent } from "../core/diffmarks/openIntent";
 
@@ -97,7 +98,7 @@ async function openChangedFile(
 ): Promise<void> {
   if (row.workdir === 0) {
     // Arquivo staged pra remoção / já apagado do disco — não há o que abrir.
-    window.toast?.("Arquivo removido do working dir — nada para abrir.", 3000);
+    window.toast?.("File removed from the working directory, nothing to open.", 3000);
     return;
   }
 
@@ -163,8 +164,8 @@ export function mountChangesTiles(
   
   // ---- DOM persistente das duas seções --------------------------------
   const sections = {
-    unstaged: buildSection("unstaged", "Nenhuma mudança no working dir."),
-    staged: buildSection("staged", "Nenhum arquivo staged."),
+    unstaged: buildSection("unstaged", "No changes in the working directory."),
+    staged: buildSection("staged", "No staged files."),
   };
 
   function buildSection(mode: "unstaged" | "staged", emptyMessage: string) {
@@ -210,8 +211,8 @@ export function mountChangesTiles(
         ? null
         : () => [
             mode === "unstaged"
-              ? { label: "Adicionar tudo ao stage", run: () => void moveAll("unstaged") }
-              : { label: "Remover tudo do stage", run: () => void moveAll("staged") },
+              ? { label: "Stage all", run: () => void moveAll("unstaged") }
+              : { label: "Unstage all", run: () => void moveAll("staged") },
           ],
     );
     tile.setBadge(count ? String(count) : null);
@@ -324,8 +325,8 @@ export function mountChangesTiles(
     if (hasList) {
       setRefreshing(true);
     } else {
-      changesTile.setContent(createLoading("Carregando mudanças..."));
-      stagedTile.setContent(createLoading("Carregando o stage..."));
+      changesTile.setContent(createLoading("Loading changes..."));
+      stagedTile.setContent(createLoading("Loading staged..."));
     }
 
     try {
@@ -538,7 +539,7 @@ const reloadOne = async (filepath: string): Promise<void> => {
 
     const menuBtn: HTMLButtonElement = makeActionButton(
       "⋮",
-      "Mais ações",
+      "More actions",
       "gl-changes-item__action--menu",
       () => openFileMenu(menuBtn, menuItems(row, mode, item)),
     );
@@ -553,26 +554,26 @@ const reloadOne = async (filepath: string): Promise<void> => {
     mode: "unstaged" | "staged",
     item: HTMLElement,
   ): FileMenuItem[] {
-    const open = { label: "Abrir", run: () => void openChangedFile(repo, row, mode) };
-    const copy = { label: "Copiar caminho", run: () => void copyPath(row.filepath) };
+    const open = { label: "Open", run: () => void openChangedFile(repo, row, mode) };
+    const copy = { label: "Copy path", run: () => void copyPath(row.filepath) };
     if (mode === "staged") {
-      return [open, { label: "Remover do stage", run: () => void unstage(row, item) }, copy];
+      return [open, { label: "Unstage", run: () => void unstage(row, item) }, copy];
     }
     return [
       open,
-      { label: "Adicionar ao stage", run: () => void stage(row, item) },
+      { label: "Stage", run: () => void stage(row, item) },
       copy,
       // Por último: apaga o trabalho (discard() pede confirmação).
-      { label: "Descartar mudanças", run: () => void discard(row, item) },
+      { label: "Discard changes", run: () => void discard(row, item) },
     ];
   }
 
   async function copyPath(filepath: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(filepath);
-      window.toast?.("Caminho copiado.", 2000);
+      window.toast?.("Path copied.", 2000);
     } catch {
-      window.toast?.("Não foi possível copiar o caminho.", 3000);
+      window.toast?.("Could not copy the path.", 3000);
     }
   }
 
@@ -621,8 +622,9 @@ const reloadOne = async (filepath: string): Promise<void> => {
   }
 
   async function discard(row: RawFileStatus, itemEl: HTMLElement): Promise<void> {
-    const ok = confirm(
-      `Descartar as mudanças em "${row.filepath}"?\n\nIsso não pode ser desfeito.`,
+    const ok = await askConfirm(
+      "Discard changes",
+      `Discard changes in "${row.filepath}"? This cannot be undone.`,
     );
     if (!ok) return;
 
@@ -668,13 +670,13 @@ function renderError(err: unknown, onRetry: () => void): HTMLElement {
   const message = document.createElement("p");
   message.className = "gl-message gl-message--error";
   const text = err instanceof Error ? err.message : String(err);
-  message.textContent = `⚠️ Erro: ${text}`;
+  message.textContent = `⚠️ Error: ${text}`;
   wrapper.appendChild(message);
 
   const retryBtn = document.createElement("button");
   retryBtn.type = "button";
   retryBtn.className = "gl-btn gl-btn--secondary";
-  retryBtn.textContent = "Tentar de novo";
+  retryBtn.textContent = "Try again";
   retryBtn.addEventListener("click", onRetry);
   wrapper.appendChild(retryBtn);
 

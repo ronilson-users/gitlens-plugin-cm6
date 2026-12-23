@@ -47,8 +47,8 @@ describe("pushBranch", () => {
   });
 
   it.each([
-    [0, 0, "Nada para enviar"],
-    [1, 1, "pull antes"],
+    [0, 0, "Nothing to push"],
+    [1, 1, "Pull first"],
   ])("ahead %i behind %i não envia", async (ahead, behind, message) => {
     await expect(pushBranch(tracking(ahead, behind), () => true)).rejects.toThrow(message);
     expect(git.push).not.toHaveBeenCalled();
