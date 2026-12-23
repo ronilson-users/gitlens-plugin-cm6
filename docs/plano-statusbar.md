@@ -12,6 +12,7 @@ Mostrar no rodapé da sidebar o estado Git do repositório aberto.
 - Ler no máximo 200 commits de cada lado; se não der para calcular, mostrar `↕`.
 - O `*` reaproveita o resultado da tile Changes, sem um segundo `statusMatrix` (caro via SAF).
 - Sem pasta, várias pastas, carregando ou sem repositório: mensagens atuais.
+- Tocar no rodapé abre a tile Changes.
 
 ## Casos de erro
 - Repositório sem commits: só o nome da branch.
@@ -19,7 +20,7 @@ Mostrar no rodapé da sidebar o estado Git do repositório aberto.
 - Falha de leitura: manter a branch e omitir o indicador, com `console.warn`.
 
 ## Fora da v1
-Clicar nos itens, publicar, push/pull, fetch, erros/avisos, Ln/Col, espaços, encoding, fim de linha e notificações.
+Publicar, push/pull, fetch, erros/avisos, Ln/Col, espaços, encoding, fim de linha e notificações.
 
 ## Tarefas (uma por commit)
 1. `src/core/git/syncState.ts`: upstream e ahead/behind, com testes (sem upstream, iguais, à frente, atrás, divergente, sem ref remoto, HEAD solto).
