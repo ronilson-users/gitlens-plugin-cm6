@@ -2,19 +2,19 @@
    TILE — seção colapsável
    ============================================================ */
 .gl-tile {
-  border: 1px solid var(--border-color);
- // border-radius: var(--tile-radius);
+  border: 1px solid var(--border-color); // border-radius: var(--tile-radius);
   margin-bottom: 2px;
   background: var(--bg-secondary);
   overflow-x: hidden;
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+  font-size: var(--font-size-sm)!important;
 
   &:hover {
     border-color: var(--border-strong);
   }
 
   &.gl-tile--open {
-    border-color: var(--border-strong);
+    border-color: var(--color-primary-hover);
     box-shadow: var(--shadow-sm);
   }
 }
@@ -28,7 +28,7 @@
   background: transparent;
   border: none;
   color: var(--text-primary);
-  font-size: var(--font-size-base);
+  font-size: var(--font-size-sm)!important;
   font-weight: var(--font-weight-normal);
   text-align: left;
   cursor: pointer;
@@ -88,7 +88,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--font-size-base);
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -107,3 +107,4 @@
   background: var(--danger-color, #e5484d);
   color: #fff;
 }
+
