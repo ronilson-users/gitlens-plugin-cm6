@@ -34,5 +34,11 @@ Merge, rebase, force, SSH, clone, outras branches e outros hosts com token.
 3. Pull fast-forward, com testes e botão.
 4. Push com confirmação, com testes e botão.
 
+## Pendências
+- [ ] Trocar os `window.confirm` pelos diálogos do Acode (`acode.require("confirm")`, assíncrono), começando pelo push e pela remoção de remote. Procurar os demais no projeto.
+  - Referência: https://docs.acode.app/docs/ui-components/dialogs/confirm#with-a-checkbox
+  - A documentação tem outros modelos (alert, select, prompt, loader): escolher o que couber em cada caso.
+- [ ] O texto "Enviando..." corta o botão Push na tile Remote.
+
 ## Como conferir
 No Termux, usar um repositório de teste: `git fetch`, `git status -sb` e `git log origin/<branch> -1`.
