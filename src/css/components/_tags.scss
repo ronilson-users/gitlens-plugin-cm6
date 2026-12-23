@@ -67,6 +67,7 @@ $toolbar-color: var(--toolbar-btn-color);
       font-weight: 500;
       padding: 4px 0;
       line-height: 1.4;
+      white-space: nowrap; // "1 remote" não quebra ao lado dos botões
     }
 
     &__btn {

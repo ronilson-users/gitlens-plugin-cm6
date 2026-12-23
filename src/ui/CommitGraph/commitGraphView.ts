@@ -384,7 +384,7 @@ export function createCommitGraphView(container: HTMLElement) {
         return item;
       };
 
-      const count = el("div", "font-size:11px;opacity:0.6;");
+      const count = el("div", "font-size:13px;opacity:0.6;");
       const renderList = () => {
         const filtering = isFiltering(filter);
         const shown = filtering
@@ -436,7 +436,7 @@ export function createCommitGraphView(container: HTMLElement) {
 
       toolbar.append(search, select, count);
       const summary = syncSummary(sync);
-      if (summary) toolbar.appendChild(el("div", "font-size:11px;opacity:0.6;", summary));
+      if (summary) toolbar.appendChild(el("div", "font-size:13px;opacity:0.6;", summary));
       renderList();
 
       const nodes: HTMLElement[] = [toolbar, list];
