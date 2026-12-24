@@ -23,6 +23,7 @@ export type RepoState =
   | { status: "no-folder" }
   | { status: "multiple-folders" }
   | { status: "not-a-repo"; dir: string }
+  | { status: "linked-worktree"; dir: string }
   | { status: "ready"; dir: string };
 
 function statesEqual(a: RepoState, b: RepoState): boolean {
@@ -215,16 +216,16 @@ private async refresh(): Promise<void> {
   }
 
   try {
-    const isRepo = await this.checkIsGitRepo(folderUrl);
+    const kind = await this.checkGitEntry(folderUrl);
     // Ponto crítico: entre o início do await acima e agora, outro
     // refresh() pode ter começado (nova pasta, ou o mesmo "update-folder"
     // disparando de novo). Se não formos mais o mais recente, a pasta que
     // essa chamada checou já não é a que está aberta — aplicar o
     // resultado agora sobrescreveria o estado certo com o errado.
     if (myToken !== this.refreshToken) return;
-    this.setIfChanged(
-      isRepo ? { status: "ready", dir } : { status: "not-a-repo", dir }
-    );
+    const status =
+      kind === "repo" ? "ready" : kind === "linked" ? "linked-worktree" : "not-a-repo";
+    this.setIfChanged({ status, dir });
   } catch (error) {
     console.error('Error checking repo status:', error);
     if (myToken !== this.refreshToken) return;
@@ -233,7 +234,10 @@ private async refresh(): Promise<void> {
   }
 }
 
-private async checkIsGitRepo(folderUrl: string): Promise<boolean> {
+/** ".git" pasta = repositório; ".git" arquivo = worktree ligada. */
+private async checkGitEntry(
+  folderUrl: string,
+): Promise<"repo" | "linked" | "none"> {
   try {
     const fs = acode.require("fs");
     const folder = await fs(folderUrl);
@@ -262,19 +266,19 @@ private async checkIsGitRepo(folderUrl: string): Promise<boolean> {
         ),
       ),
     ]);
-    return entries.some(
-      (entry) => entry.name === ".git" && entry.isDirectory
-    );
+    const git = entries.find((entry) => entry.name === ".git");
+    if (!git) return "none";
+    return git.isDirectory ? "repo" : "linked";
   } catch (error) {
     // 🔧 TRATAMENTO ESPECÍFICO PARA ERRO DE PERMISSÃO
     if (typeof error === 'string' && 
         (error.includes('Permission Denial') || 
          error.includes('SecurityException'))) {
       console.warn('Permission denied accessing:', folderUrl);
-      return false;
+      return "none";
     }
     console.error('Error checking .git folder:', error);
-    return false;
+    return "none";
   }
 }
   get(): RepoState {

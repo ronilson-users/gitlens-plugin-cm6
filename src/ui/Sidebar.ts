@@ -180,6 +180,17 @@ export class Sidebar {
         this.statusBarHandle.setStatus("Not a Git repository", "warning");
         break;
 
+      case "linked-worktree":
+        this.contentEl.appendChild(
+          this.renderMessage(
+            "Linked worktrees are not supported yet. Open the main repository.",
+            "warning",
+            ICON_WARNING,
+          ),
+        );
+        this.statusBarHandle.setStatus("Linked worktree", "warning");
+        break;
+
       case "ready":
         this.contentEl.appendChild(this.renderReady(state.dir));
         break;
@@ -545,7 +556,10 @@ private renderNotARepo(dir: string): HTMLElement {
       highlightOpen: true,
     });
     wrapper.appendChild(remoteTile.element);
-    const remoteHandle = mountRemoteTile(remoteTile, repo);
+    // Fetch muda só refs/remotes: o HeadWatcher não vê.
+    const remoteHandle = mountRemoteTile(remoteTile, repo, () =>
+      this.reloadSync?.(),
+    );
     this.cleanups.push(remoteHandle.unsubscribe);
 
     //  ---------------------------------------------------------------

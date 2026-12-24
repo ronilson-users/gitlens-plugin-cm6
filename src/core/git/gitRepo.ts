@@ -1,6 +1,8 @@
 
 import * as git from "isomorphic-git";
 import http from "isomorphic-git/http/web";
+import { createSyncSource } from "./syncSource";
+import { readSyncState, readUpstream, type SyncState, type Upstream } from "./syncState";
 import { computeScanPaths, parseExcludedDirs, topLevelNames } from "./scanScope";
 
 /**
@@ -265,6 +267,21 @@ export class GitRepo {
   }
 
 
+  /** Upstream da branch atual; null sem upstream ou com HEAD solto. */
+  async upstream(): Promise<Upstream | null> {
+    const branch = await this.currentBranch();
+    if (branch === null) return null;
+    return readUpstream(
+      (path) => git.getConfig({ fs: this.fs, dir: this.dir, path }),
+      branch,
+    );
+  }
+
+  /** Pendentes da branch atual em relação ao upstream (sem fetch). */
+  async syncState(): Promise<SyncState> {
+    return readSyncState(createSyncSource(this));
+  }
+
   async hasUncommittedChanges(): Promise<boolean> {
   const rows = await this.status(); // já filtra unmodified e ignorados via classifyRow
   return rows.some((r) => !r.isIgnored && (r.staged || r.unstaged));
@@ -360,6 +377,37 @@ export class GitRepo {
     await this.removeEmptyDirs(
       changes.filter((f) => f.status === "deleted").map((f) => f.path),
     );
+  }
+
+  /**
+   * Avança a branch atual até `target`, que deve descender do HEAD (quem
+   * chama confere). Grava só os arquivos que diferem; a ref muda por último,
+   * então uma falha no checkout não move a branch.
+   */
+  async fastForward(target: string): Promise<void> {
+    const branch = await this.currentBranch();
+    if (branch === null) throw new Error("HEAD solto: troque para uma branch.");
+
+    const changes = await this.diffTrees(target, "HEAD");
+    if (changes.length > 0) {
+      await git.checkout({
+        fs: this.fs,
+        dir: this.dir,
+        ref: target,
+        filepaths: changes.map((f) => f.path),
+        noUpdateHead: true,
+      });
+      await this.removeEmptyDirs(
+        changes.filter((f) => f.status === "deleted").map((f) => f.path),
+      );
+    }
+    await git.writeRef({
+      fs: this.fs,
+      dir: this.dir,
+      ref: `refs/heads/${branch}`,
+      value: target,
+      force: true,
+    });
   }
 
   /**

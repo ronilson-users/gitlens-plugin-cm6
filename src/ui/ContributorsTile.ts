@@ -33,7 +33,7 @@ function renderItem(person: Contributor): HTMLElement {
     line("gl-contributors__name", person.name),
     line(
       "gl-contributors__meta",
-      `${plural(person.commits)} · último: ${formatRelativeTime(person.lastTimestamp)}`,
+      `${plural(person.commits)} · last: ${formatRelativeTime(person.lastTimestamp)}`,
     ),
   );
 
@@ -58,13 +58,13 @@ export function mountContributorsTile(
 
   async function reload(): Promise<void> {
     const mine = ++token;
-    root.replaceChildren(createLoading("Carregando contribuidores..."));
+    root.replaceChildren(createLoading("Loading contributors..."));
     try {
       const log = await repo.log({ depth: DEPTH });
       if (disposed || mine !== token) return;
 
       if (log.length === 0) {
-        showHint("Nenhum commit ainda.");
+        showHint("No commits yet.");
         return;
       }
 
@@ -72,7 +72,7 @@ export function mountContributorsTile(
       const list = document.createElement("ul");
       list.className = "gl-contributors__list";
       list.append(...people.map(renderItem));
-      const scope = log.length === 1 ? "no último commit" : `nos últimos ${log.length} commits`;
+      const scope = log.length === 1 ? "in the last commit" : `in the last ${log.length} commits`;
       root.replaceChildren(line("gl-contributors__hint", scope), list);
     } catch (err) {
       // Repo sem commits: o HEAD aponta para uma branch que ainda não existe.
@@ -82,12 +82,12 @@ export function mountContributorsTile(
       if (disposed || mine !== token) return;
 
       if (noCommits) {
-        showHint("Nenhum commit ainda.");
+        showHint("No commits yet.");
         return;
       }
       console.warn("[GitLens] contributors:", err);
       const message = err instanceof Error ? err.message : String(err);
-      showHint(`Erro ao ler o histórico: ${message}`);
+      showHint(`Could not read the history: ${message}`);
     }
   }
 

@@ -25,6 +25,7 @@ import {
   notifyWarning,
 } from "./notify";
 import { ICON_PLUS, ICON_TAG, ICON_TRASH } from "./icons";
+import { askConfirm } from "./confirmDialog";
 
 export interface TagsTileHandle {
   unsubscribe: () => void;
@@ -334,11 +335,7 @@ export interface TagsTileHandle {
     li: HTMLLIElement,
     btn: HTMLButtonElement,
   ): Promise<void> {
-    // Acode expõe `window.confirm` nativo, mas ele bloqueia a UI thread
-    // e é feio. Por ora usamos confirm() mesmo — refatorar pra um modal
-    // próprio fica pra quando tivermos mais ações destrutivas (discard
-    // de tags, delete de branch) que justifiquem o componente.
-    const ok = window.confirm(`Deletar a tag "${tag.name}"?`);
+    const ok = await askConfirm("Delete tag", `Delete tag "${tag.name}"?`);
     if (!ok) return;
 
     li.classList.add("gl-tags-item--busy");
@@ -346,13 +343,13 @@ export interface TagsTileHandle {
 
     try {
       await repo.deleteTag(tag.name);
-      notifySuccess(`Tag "${tag.name}" deletada.`);
+      notifySuccess(`Tag "${tag.name}" deleted.`);
       await reload();
     } catch (err) {
       li.classList.remove("gl-tags-item--busy");
       btn.disabled = false;
       console.error("[TagsTile] deleteTag falhou:", err);
-      notifyGitError(err, `Não foi possível deletar "${tag.name}".`);
+      notifyGitError(err, `Could not delete "${tag.name}".`);
     }
   }
 

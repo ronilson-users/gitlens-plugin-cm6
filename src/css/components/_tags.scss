@@ -2,28 +2,6 @@
    TAGS — lista de tags locais (TagsTile)
    ============================================================ */
 
-// // 1. Reset Global — adicione os itens da lista e o wrapper
-// // FIX: .gl-tags-form e .gl-tags-form__actions estavam de fora deste
-// // reset. Sem min-width:0/max-width:100%, a linha de botões
-// // (Cancelar/Criar tag) podia forçar o form — e o sidebar inteiro — a
-// // alargar além do espaço disponível assim que a lista de tags também
-// // estava populada (overflow horizontal do painel).
-// .gl-tags-form,
-// .gl-tags-form__actions,
-// .gl-tags-form input,
-// .gl-tags-form textarea,
-// .gl-tags-form label,
-// .gl-tags-toolbar,
-// .gl-tags-list,
-// .gl-tags-item,
-// .gl-tags-item__body,
-// .gl-tags {
-//   padding: 0;
-//   magrin: 0;
-//   box-sizing: border-box;
-//   min-width: 0;
-//   max-width: 100%;
-//}
 
 // Tokens do tema (_variables.scss): nenhuma cor fixa neste arquivo.
 $bg-input: var(--bg-secondary);
@@ -67,6 +45,7 @@ $toolbar-color: var(--toolbar-btn-color);
       font-weight: 500;
       padding: 4px 0;
       line-height: 1.4;
+      white-space: nowrap; // "1 remote" não quebra ao lado dos botões
     }
 
     &__btn {
@@ -361,3 +340,18 @@ $toolbar-color: var(--toolbar-btn-color);
   }
 }
 
+
+.gl-remote .gl-tags-toolbar {
+  flex-wrap: wrap;
+  gap: 6px;
+
+  .gl-tags-toolbar__count {
+    flex: 1 0 100%;
+  }
+
+  .gl-btn {
+    flex: 1 1 auto;
+    width: auto !important;
+    white-space: nowrap;
+  }
+}

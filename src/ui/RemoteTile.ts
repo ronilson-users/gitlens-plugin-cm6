@@ -1,22 +1,19 @@
 // ui/RemoteTile.ts
 //
-// Lista de remotes configurados no repositório (list/add/delete —
-// tudo local, só mexe em `.git/config`, sem rede).
-//
-// Fetch/push/pull ficam FORA por enquanto: GitRepo.push()/pull() já
-// existem e já aceitam corsProxy, mas contra um host real (GitHub,
-// GitLab...) a maioria bloqueia CORS pro protocolo smart HTTP — sem um
-// proxy configurado (o público do isomorphic-git é só pra teste, não
-// pra uso real) e sem UI de credenciais ainda, um botão "Push" aqui
-// falharia pra quase todo mundo. Melhor não prometer um botão que não
-// funciona do que ter um "confuso" — mesmo raciocínio que evitou a
-// criação de tag ficar travada antes da API ser confirmada.
+// Lista de remotes configurados no repositório (list/add/delete, só em
+// `.git/config`) e o botão de fetch. Pull e push: ver
+// docs/plano-fetch-pull-push.md.
 
 import { Tile } from "./Tile";
 import { GitRepo, type RemoteInfo } from "../core/git/gitRepo";
+import { fetchBranch } from "../core/git/fetchBranch";
+import { pullBranch } from "../core/git/pullBranch";
+import { pushBranch } from "../core/git/pushBranch";
 import { renderCommitEmpty } from "./commitItem";
 import { notifyError, notifySuccess, notifyGitError, notifyWarning } from "./notify";
-import { ICON_CLOUD, ICON_PLUS, ICON_TRASH } from "./icons";
+import { ICON_CLOUD } from "./icons";
+import { openFileMenu } from "./fileMenu";
+import { askConfirm } from "./confirmDialog";
 
 const MAX_REMOTES = 1;
 
@@ -25,7 +22,11 @@ export interface RemoteTileHandle {
   reload: () => Promise<void>;
 }
 
-export function mountRemoteTile(tile: Tile, repo: GitRepo): RemoteTileHandle {
+export function mountRemoteTile(
+  tile: Tile,
+  repo: GitRepo,
+  onSynced?: () => void,
+): RemoteTileHandle {
   const wrapper = document.createElement("div");
   wrapper.className = "gl-remote";
 
@@ -36,16 +37,53 @@ export function mountRemoteTile(tile: Tile, repo: GitRepo): RemoteTileHandle {
   countEl.className = "gl-tags-toolbar__count";
   countEl.textContent = "—";
 
-  const newRemoteBtn = document.createElement("button");
-  newRemoteBtn.type = "button";
-  newRemoteBtn.className = "gl-changes-toolbar__btn";
-  newRemoteBtn.title = "Novo remote";
-  newRemoteBtn.setAttribute("aria-label", "Novo remote");
-  newRemoteBtn.setAttribute("aria-expanded", "false");
-  newRemoteBtn.innerHTML = ICON_PLUS;
-  newRemoteBtn.addEventListener("click", () => toggleForm());
+  // Uma operação de rede por vez; o andamento aparece no lugar da contagem.
+  let busy = false;
+  async function runNetwork(label: string, op: () => Promise<void>): Promise<void> {
+    if (busy) {
+      notifyWarning("Wait for the current operation to finish.");
+      return;
+    }
+    busy = true;
+    const before = countEl.textContent;
+    countEl.textContent = label;
+    try {
+      await op();
+    } catch (err) {
+      notifyError((err as Error).message);
+    } finally {
+      busy = false;
+      countEl.textContent = before;
+    }
+  }
 
-  toolbar.append(countEl, newRemoteBtn);
+  const runFetch = () =>
+    runNetwork("Fetching...", async () => {
+      await fetchBranch(repo);
+      notifySuccess("Fetch completed.");
+      onSynced?.();
+    });
+
+  const runPull = () =>
+    runNetwork("Pulling...", async () => {
+      try {
+        const count = await pullBranch(repo);
+        notifySuccess(count ? `Pull completed: ${count} commit(s).` : "Already up to date.");
+      } finally {
+        // O fetch pode ter trazido algo mesmo quando o pull para.
+        onSynced?.();
+      }
+    });
+
+  const runPush = () =>
+    runNetwork("Pushing...", async () => {
+      if (await pushBranch(repo, (q) => askConfirm("Push", q))) {
+        notifySuccess("Push completed.");
+        onSynced?.();
+      }
+    });
+
+  toolbar.append(countEl);
 
   // ---- Formulário "Novo remote" --------------------------------------
   const form = document.createElement("div");
@@ -55,14 +93,14 @@ export function mountRemoteTile(tile: Tile, repo: GitRepo): RemoteTileHandle {
   const nameInput = document.createElement("input");
   nameInput.type = "text";
   nameInput.className = "gl-tags-form__name";
-  nameInput.placeholder = "Nome (ex.: origin)";
-  nameInput.setAttribute("aria-label", "Nome do remote");
+  nameInput.placeholder = "Name (e.g. origin)";
+  nameInput.setAttribute("aria-label", "Remote name");
 
   const urlInput = document.createElement("input");
   urlInput.type = "text";
   urlInput.className = "gl-tags-form__name";
-  urlInput.placeholder = "URL (ex.: https://github.com/usuario/repo.git)";
-  urlInput.setAttribute("aria-label", "URL do remote");
+  urlInput.placeholder = "URL (e.g. https://github.com/user/repo.git)";
+  urlInput.setAttribute("aria-label", "Remote URL");
 
   const formActions = document.createElement("div");
   formActions.className = "gl-tags-form__actions";
@@ -70,34 +108,28 @@ export function mountRemoteTile(tile: Tile, repo: GitRepo): RemoteTileHandle {
   const cancelBtn = document.createElement("button");
   cancelBtn.type = "button";
   cancelBtn.className = "gl-btn gl-btn--secondary";
-  cancelBtn.textContent = "Cancelar";
+  cancelBtn.textContent = "Cancel";
   cancelBtn.addEventListener("click", () => closeForm());
 
   const addBtn = document.createElement("button");
   addBtn.type = "button";
   addBtn.className = "gl-btn gl-btn--primary";
-  addBtn.textContent = "Adicionar";
+  addBtn.textContent = "Add";
   addBtn.addEventListener("click", () => void addRemote());
 
   formActions.append(cancelBtn, addBtn);
   form.append(nameInput, urlInput, formActions);
 
   function openForm(): void {
+    tile.toggle(true);
     form.hidden = false;
-    newRemoteBtn.setAttribute("aria-expanded", "true");
     nameInput.focus();
   }
 
   function closeForm(): void {
     form.hidden = true;
-    newRemoteBtn.setAttribute("aria-expanded", "false");
     nameInput.value = "";
     urlInput.value = "";
-  }
-
-  function toggleForm(): void {
-    if (form.hidden) openForm();
-    else closeForm();
   }
 
   let adding = false;
@@ -105,31 +137,31 @@ export function mountRemoteTile(tile: Tile, repo: GitRepo): RemoteTileHandle {
   async function addRemote(): Promise<void> {
     if (adding) return;
     if (remoteCount >= MAX_REMOTES) {
-      notifyWarning("Este repositório já tem um remote. Remova-o para trocar a URL.");
+      notifyWarning("This repository already has a remote. Remove it to change the URL.");
       return;
     }
 
     const name = nameInput.value.trim();
     const url = urlInput.value.trim();
     if (!name) {
-      notifyWarning("Escreva um nome pro remote.");
+      notifyWarning("Enter a name for the remote.");
       return;
     }
     if (/[\s~^:?*\\[\]]/.test(name)) {
-      notifyWarning("Nome de remote inválido: sem espaços nem ~ ^ : ? * [ ] \\ .");
+      notifyWarning("Invalid remote name: no spaces or ~ ^ : ? * [ ] \\ .");
       return;
     }
     if (!url) {
-      notifyWarning("Escreva a URL do remote.");
+      notifyWarning("Enter the remote URL.");
       return;
     }
 
     adding = true;
     addBtn.disabled = true;
-    addBtn.textContent = "Adicionando...";
+    addBtn.textContent = "Adding...";
     try {
       await repo.addRemote(name, url);
-      notifySuccess(`Remote "${name}" adicionado.`);
+      notifySuccess(`Remote "${name}" added.`);
       closeForm();
       await reload();
     } catch (err) {
@@ -138,7 +170,7 @@ export function mountRemoteTile(tile: Tile, repo: GitRepo): RemoteTileHandle {
     } finally {
       adding = false;
       addBtn.disabled = false;
-      addBtn.textContent = "Adicionar";
+      addBtn.textContent = "Add";
     }
   }
 
@@ -160,26 +192,35 @@ export function mountRemoteTile(tile: Tile, repo: GitRepo): RemoteTileHandle {
       if (myToken !== renderToken) return;
       console.error("[RemoteTile] listRemotes falhou:", err);
       tile.setBadge(null);
-      countEl.textContent = "erro";
+      tile.setMenu(null);
+      countEl.textContent = "error";
       listEl.innerHTML = "";
-      listEl.appendChild(renderCommitEmpty("Não foi possível carregar os remotes."));
+      listEl.appendChild(renderCommitEmpty("Could not load remotes."));
     }
   }
 
   function render(remotes: RemoteInfo[]): void {
     listEl.innerHTML = "";
     countEl.textContent =
-      remotes.length === 0 ? "nenhum" : `${remotes.length} remote${remotes.length > 1 ? "s" : ""}`;
+      remotes.length === 0 ? "none" : `${remotes.length} remote${remotes.length > 1 ? "s" : ""}`;
     tile.setBadge(remotes.length ? String(remotes.length) : null);
 
     remoteCount = remotes.length;
     const full = remoteCount >= MAX_REMOTES;
-    newRemoteBtn.style.display = full ? "none" : "";
     if (full) closeForm();
+    tile.setMenu(() =>
+      remotes.length === 0
+        ? [{ label: "New remote", run: openForm }]
+        : [
+            { label: "Fetch", run: () => void runFetch() },
+            { label: "Pull", run: () => void runPull() },
+            { label: "Push", run: () => void runPush() },
+          ],
+    );
 
     if (remotes.length === 0) {
       listEl.appendChild(
-        renderCommitEmpty('Nenhum remote configurado. Toque em "+" pra adicionar um.'),
+        renderCommitEmpty('No remote configured. Tap "⋮" to add one.'),
       );
       return;
     }
@@ -212,15 +253,20 @@ export function mountRemoteTile(tile: Tile, repo: GitRepo): RemoteTileHandle {
 
     body.append(name, meta);
 
-    const delBtn = document.createElement("button");
-    delBtn.type = "button";
-    delBtn.className = "gl-tags-item__action gl-tags-item__action--delete";
-    delBtn.title = `Remover "${remote.remote}"`;
-    delBtn.setAttribute("aria-label", `Remover remote ${remote.remote}`);
-    delBtn.innerHTML = ICON_TRASH;
-    delBtn.addEventListener("click", () => void handleDelete(remote, li, delBtn));
+    const menuBtn = document.createElement("button");
+    menuBtn.type = "button";
+    menuBtn.className = "gl-tags-item__action";
+    menuBtn.textContent = "⋮";
+    menuBtn.title = "More actions";
+    menuBtn.setAttribute("aria-label", `Actions for remote ${remote.remote}`);
+    menuBtn.style.color = "var(--text-primary)";
+    menuBtn.addEventListener("click", () =>
+      openFileMenu(menuBtn, [
+        { label: "Remove remote", run: () => void handleDelete(remote, li, menuBtn) },
+      ]),
+    );
 
-    li.append(icon, body, delBtn);
+    li.append(icon, body, menuBtn);
     return li;
   }
 
@@ -229,8 +275,9 @@ export function mountRemoteTile(tile: Tile, repo: GitRepo): RemoteTileHandle {
     li: HTMLLIElement,
     btn: HTMLButtonElement,
   ): Promise<void> {
-    const ok = window.confirm(
-      `Remover o remote "${remote.remote}" (${remote.url})?\n\nIsso só tira a referência local — não apaga nada no servidor.`,
+    const ok = await askConfirm(
+      "Remove remote",
+      `Remove "${remote.remote}" (${remote.url})? This only removes the local reference, nothing is deleted on the server.`,
     );
     if (!ok) return;
 
@@ -238,25 +285,24 @@ export function mountRemoteTile(tile: Tile, repo: GitRepo): RemoteTileHandle {
     btn.disabled = true;
     try {
       await repo.deleteRemote(remote.remote);
-      notifySuccess(`Remote "${remote.remote}" removido.`);
+      notifySuccess(`Remote "${remote.remote}" removed.`);
       await reload();
     } catch (err) {
       li.classList.remove("gl-tags-item--busy");
       btn.disabled = false;
       console.error("[RemoteTile] deleteRemote falhou:", err);
-      notifyError(`Não foi possível remover "${remote.remote}".`);
+      notifyError(`Could not remove "${remote.remote}".`);
     }
   }
 
   void reload();
 
-return {
-  unsubscribe: () => {
-    // Invalida qualquer reload() em voo (mesmo padrão dos tiles
-    // irmãos).
-    renderToken++;
-  },
-  reload,
-}
-  
+  return {
+    unsubscribe: () => {
+      // Invalida qualquer reload() em voo (mesmo padrão dos tiles
+      // irmãos).
+      renderToken++;
+    },
+    reload,
+  };
 }

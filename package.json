@@ -1,7 +1,7 @@
 {
-  "name": "Acode Git Lens",
+  "name": "git-scope-lens",
+  "description": "Git tools for Acode: blame, history, commit graph and sync",
   "version": "1.0.0",
-  "description": "TypeScript template for Acode plugins",
   "main": "dist/main.js",
   "repository": "",
   "author": "Ronilson Rsj",

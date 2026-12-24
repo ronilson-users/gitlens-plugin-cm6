@@ -4,6 +4,7 @@ import {
   ICON_CHEVRON_CLOSED,
   ICON_CHEVRON_OPEN
 } from "./icons";
+import { openFileMenu, type FileMenuItem } from "./fileMenu";
 
 export interface TileOptions {
   title: string;
@@ -29,6 +30,7 @@ export class Tile {
   private isOpen: boolean;
   private onToggle?: (isOpen: boolean) => void;
   private highlightOpen: boolean;
+  private menuEl: HTMLButtonElement | null = null;
 
   constructor(options: TileOptions) {
     this.isOpen = options.defaultOpen ?? true;
@@ -108,6 +110,30 @@ export class Tile {
       this.badgeEl?.remove();
       this.badgeEl = null;
     }
+  }
+
+  /**
+   * ⋮ no cabeçalho, ao lado do número; null remove. É irmão do header (que já
+   * é um botão), então tocar nele não abre nem fecha a tile.
+   */
+  setMenu(items: (() => FileMenuItem[]) | null): void {
+    this.menuEl?.remove();
+    this.menuEl = null;
+    this.headerEl.style.paddingRight = items ? "36px" : "";
+    if (!items) return;
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = "⋮";
+    btn.title = "Mais ações";
+    btn.setAttribute("aria-label", "Mais ações");
+    btn.style.cssText =
+      "position:absolute;top:0;right:0;width:36px;height:36px;padding:0;border:none;" +
+      "background:transparent;color:var(--text-primary);font-size:18px;";
+    btn.addEventListener("click", () => openFileMenu(btn, items()));
+    this.element.style.position = "relative";
+    this.element.appendChild(btn);
+    this.menuEl = btn;
   }
 
   toggle(open: boolean = !this.isOpen): void {

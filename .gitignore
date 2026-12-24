@@ -35,6 +35,9 @@ github-sync.sh
 .gitkeep
 dist/main.js
 pack-zip.js
-.claude/
-.agents/
 skills-lock.json
+scripts/
+.claude/
+dist/main.js
+
+

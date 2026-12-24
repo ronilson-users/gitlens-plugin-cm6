@@ -51,7 +51,8 @@ import { Tile } from "./Tile";
 import { createLoading } from "./Loading";
 import { notifyGitError } from "./notify";
 import { getStatusSymbolAndColor } from "./StatusMap";
-import { ICON_TRASH } from "./icons";
+import { openFileMenu, closeFileMenu, type FileMenuItem } from "./fileMenu";
+import { askConfirm } from "./confirmDialog";
 import pathUtil from "../Fs/path";
 import { setOpenIntent } from "../core/diffmarks/openIntent";
 
@@ -97,7 +98,7 @@ async function openChangedFile(
 ): Promise<void> {
   if (row.workdir === 0) {
     // Arquivo staged pra remoção / já apagado do disco — não há o que abrir.
-    window.toast?.("Arquivo removido do working dir — nada para abrir.", 3000);
+    window.toast?.("File removed from the working directory, nothing to open.", 3000);
     return;
   }
 
@@ -163,30 +164,13 @@ export function mountChangesTiles(
   
   // ---- DOM persistente das duas seções --------------------------------
   const sections = {
-    unstaged: buildSection("unstaged", "Nenhuma mudança no working dir."),
-    staged: buildSection("staged", "Nenhum arquivo staged."),
+    unstaged: buildSection("unstaged", "No changes in the working directory."),
+    staged: buildSection("staged", "No staged files."),
   };
 
   function buildSection(mode: "unstaged" | "staged", emptyMessage: string) {
     const wrapper = document.createElement("div");
     wrapper.className = "gl-changes";
-
-    const toolbar = document.createElement("div");
-    toolbar.className = "gl-changes-toolbar";
-
-    let stageAllBtn: HTMLButtonElement | null = null;
-    if (mode === "unstaged") {
-      stageAllBtn = document.createElement("button");
-      stageAllBtn.type = "button";
-      stageAllBtn.className =
-        "gl-btn gl-btn--secondary gl-changes-toolbar__stage-all";
-      stageAllBtn.textContent = "Add all";
-      stageAllBtn.hidden = true;
-      stageAllBtn.addEventListener("click", () =>
-        void stageAll(stageAllBtn as HTMLButtonElement),
-      );
-      toolbar.appendChild(stageAllBtn);
-    }
 
     const emptyEl = document.createElement("p");
     emptyEl.className = "gl-message";
@@ -199,13 +183,12 @@ export function mountChangesTiles(
     listEl.hidden = true;
     listEl.style.display = "none";
 
-    wrapper.append(toolbar, emptyEl, listEl);
+    wrapper.append(emptyEl, listEl);
 
     return {
       wrapper,
       listEl,
       emptyEl,
-      stageAllBtn,
       items: new Map<string, HTMLLIElement>(),
     };
   }
@@ -223,7 +206,15 @@ export function mountChangesTiles(
     s.listEl.style.display = count === 0 ? "none" : "";
     s.emptyEl.hidden = count !== 0;
     s.emptyEl.style.display = count !== 0 ? "none" : "";
-    if (s.stageAllBtn) s.stageAllBtn.hidden = count === 0;
+    tile.setMenu(
+      count === 0
+        ? null
+        : () => [
+            mode === "unstaged"
+              ? { label: "Stage all", run: () => void moveAll("unstaged") }
+              : { label: "Unstage all", run: () => void moveAll("staged") },
+          ],
+    );
     tile.setBadge(count ? String(count) : null);
   }
 
@@ -334,8 +325,8 @@ export function mountChangesTiles(
     if (hasList) {
       setRefreshing(true);
     } else {
-      changesTile.setContent(createLoading("Loading Changes..."));
-      stagedTile.setContent(createLoading("Loading Staged..."));
+      changesTile.setContent(createLoading("Loading changes..."));
+      stagedTile.setContent(createLoading("Loading staged..."));
     }
 
     try {
@@ -357,6 +348,8 @@ export function mountChangesTiles(
       stagedTile.setContent(renderError(err, retry));
       changesTile.setBadge(null);
       stagedTile.setBadge(null);
+      changesTile.setMenu(null);
+      stagedTile.setMenu(null);
       stagedStore.set([]);
     } finally {
       inFlight = false;
@@ -470,6 +463,7 @@ const reloadOne = async (filepath: string): Promise<void> => {
 
   const unsubscribe = () => {
     if (saveDebounce) clearTimeout(saveDebounce);
+    closeFileMenu();
     pending = false;
     // Invalida qualquer reload() em voo — o `myToken !== renderToken`
     // no try/catch acima vira true e a resposta obsoleta morre lá,
@@ -543,31 +537,44 @@ const reloadOne = async (filepath: string): Promise<void> => {
     const actions = document.createElement("span");
     actions.className = "gl-changes-item__actions";
 
-    if (mode === "unstaged") {
-      actions.appendChild(
-        makeActionButton("+", "Add to stage", "gl-changes-item__action--stage", () =>
-          void stage(row, item),
-        ),
-      );
-      actions.appendChild(
-        makeActionButton(
-          ICON_TRASH,
-          "Discard changes",
-          "gl-changes-item__action--discard",
-          () => void discard(row, item),
-          true,
-        ),
-      );
-    } else {
-      actions.appendChild(
-        makeActionButton("–", "Remove to stage", "gl-changes-item__action--unstage", () =>
-          void unstage(row, item),
-        ),
-      );
-    }
+    const menuBtn: HTMLButtonElement = makeActionButton(
+      "⋮",
+      "More actions",
+      "gl-changes-item__action--menu",
+      () => openFileMenu(menuBtn, menuItems(row, mode, item)),
+    );
+    actions.appendChild(menuBtn);
 
     item.appendChild(actions);
     return item;
+  }
+
+  function menuItems(
+    row: RawFileStatus,
+    mode: "unstaged" | "staged",
+    item: HTMLElement,
+  ): FileMenuItem[] {
+    const open = { label: "Open", run: () => void openChangedFile(repo, row, mode) };
+    const copy = { label: "Copy path", run: () => void copyPath(row.filepath) };
+    if (mode === "staged") {
+      return [open, { label: "Unstage", run: () => void unstage(row, item) }, copy];
+    }
+    return [
+      open,
+      { label: "Stage", run: () => void stage(row, item) },
+      copy,
+      // Por último: apaga o trabalho (discard() pede confirmação).
+      { label: "Discard changes", run: () => void discard(row, item) },
+    ];
+  }
+
+  async function copyPath(filepath: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(filepath);
+      window.toast?.("Path copied.", 2000);
+    } catch {
+      window.toast?.("Could not copy the path.", 3000);
+    }
   }
 
   function makeActionButton(
@@ -575,13 +582,13 @@ const reloadOne = async (filepath: string): Promise<void> => {
     label: string,
     extraClass: string,
     onClick: () => void,
-    isHtml: boolean = false,
   ): HTMLButtonElement {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `gl-changes-item__action ${extraClass}`;
-    if (isHtml) btn.innerHTML = content;
-    else btn.textContent = content;
+    btn.textContent = content;
+    btn.style.color = "var(--text-primary)";
+    btn.style.marginRight = "-8px";
     btn.setAttribute("aria-label", label);
     btn.title = label;
     btn.addEventListener("click", (e) => {
@@ -615,8 +622,9 @@ const reloadOne = async (filepath: string): Promise<void> => {
   }
 
   async function discard(row: RawFileStatus, itemEl: HTMLElement): Promise<void> {
-    const ok = confirm(
-      `Discard the changes in "${row.filepath}"?\n\nThis cannot be undone.`,
+    const ok = await askConfirm(
+      "Discard changes",
+      `Discard changes in "${row.filepath}"? This cannot be undone.`,
     );
     if (!ok) return;
 
@@ -630,26 +638,25 @@ const reloadOne = async (filepath: string): Promise<void> => {
     }
   }
 
-  // "Adicionar tudo" afeta N arquivos de uma vez — fica no caminho cheio,
-  // não em reloadOne por arquivo (N chamadas sequenciais custariam mais
-  // que um único status() da árvore no final).
-  async function stageAll(btn: HTMLButtonElement): Promise<void> {
-    const rows = cache.filter((r) => r.unstaged);
-    btn.disabled = true;
-    const original = btn.textContent;
-    btn.textContent = "Adding...";
+  // Afeta N arquivos de uma vez — fica no caminho cheio, não em reloadOne
+  // por arquivo (N chamadas custariam mais que um status() no final).
+  let moving = false;
+  async function moveAll(from: "unstaged" | "staged"): Promise<void> {
+    if (moving) return;
+    moving = true;
+    setRefreshing(true);
     try {
-      for (const row of rows) {
-        if (row.workdir === 0) await repo.remove(row.filepath);
+      for (const row of cache.filter((r) => r[from])) {
+        if (from === "staged") await repo.unstage(row.filepath);
+        else if (row.workdir === 0) await repo.remove(row.filepath);
         else await repo.add(row.filepath);
       }
-      await reload();
-      btn.disabled = false;
-      btn.textContent = original;
     } catch (err) {
-      btn.disabled = false;
-      btn.textContent = original;
       notifyGitError(err);
+    } finally {
+      moving = false;
+      // Mesmo com erro, parte dos arquivos pode ter mudado.
+      await reload();
     }
   }
 
@@ -663,7 +670,7 @@ function renderError(err: unknown, onRetry: () => void): HTMLElement {
   const message = document.createElement("p");
   message.className = "gl-message gl-message--error";
   const text = err instanceof Error ? err.message : String(err);
-  message.textContent = `⚠️ Try again: ${text}`;
+  message.textContent = `⚠️ Error: ${text}`;
   wrapper.appendChild(message);
 
   const retryBtn = document.createElement("button");

@@ -30,8 +30,8 @@
   /* --- Paleta Base (Tema - GitHub Dark) --- */
 
   /* Fundos */
-  --bg-primary: #14161a; /* Fundo principal */
-  --bg-secondary: #191f2a; /* Mais profundo / seções */
+  --bg-primary: #2f3134; /* Fundo principal */
+  --bg-secondary: #292c32; /* Mais profundo / seções */
   --bg-elevated: #282e37; /* Cards, sidebar, dropdowns */
   --bg-overlay: #1c2128; /* Modais, overlays */
   --bg-code: #0d1117; /* Blocos de código */
@@ -132,3 +132,6 @@
   --transition-normal: 200ms ease;
   --transition-slow: 300ms ease;
 }
+
+
+// <button type="button" class="gl-btn gl-btn--secondary gl-changes-toolbar__stage-all">Add all</button>

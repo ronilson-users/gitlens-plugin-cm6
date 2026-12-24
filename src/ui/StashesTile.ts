@@ -21,6 +21,7 @@ import { GitRepo, type StashEntry } from "../core/git/gitRepo";
 import { renderCommitEmpty } from "./commitItem";
 import { notifyError, notifySuccess, notifyGitError, notifyWarning } from "./notify";
 import { ICON_CHEVRON_CLOSED, ICON_PLUS, ICON_STASH, ICON_TRASH } from "./icons";
+import { askConfirm } from "./confirmDialog";
 
 // Rede de segurança: stashPush/Apply/Pop/Drop delegam pro isomorphic-git,
 // que por sua vez delega pro window.fs (bridge SAF via IPC nativa do
@@ -275,8 +276,9 @@ export function mountStashesTile(tile: Tile, repo: GitRepo): StashesTileHandle {
     li: HTMLLIElement,
     btn: HTMLButtonElement,
   ): Promise<void> {
-    const ok = window.confirm(
-      `Aplicar stash@{${entry.index}} e remover da lista?\n\n` +
+    const ok = await askConfirm(
+      "Pop stash",
+      `Apply stash@{${entry.index}} and remove it from the list?\n\n` +
        "This overwrites the working directory. If a conflict occurs, isomorphic-git " + 
        "does not abort automatically — you resolve it manually afterward."
     );
@@ -288,7 +290,7 @@ export function mountStashesTile(tile: Tile, repo: GitRepo): StashesTileHandle {
       await withTimeout(
         repo.stashPop(entry.index),
         STASH_TIMEOUT_MS,
-        `aplicar e remover stash@{${entry.index}}`,
+        `pop stash@{${entry.index}}`,
       );
       notifySuccess("Stash applied and removed");
       await reload();
@@ -305,10 +307,11 @@ export function mountStashesTile(tile: Tile, repo: GitRepo): StashesTileHandle {
     li: HTMLLIElement,
     btn: HTMLButtonElement,
   ): Promise<void> {
-    const ok = window.confirm(
-      `Aplicar stash@{${entry.index}} sem remover da lista?\n\n` +
-        "Isso sobrescreve o working dir. Se der conflito, o isomorphic-git " +
-        "não aborta sozinho — você resolve na mão depois.",
+    const ok = await askConfirm(
+      "Apply stash",
+      `Apply stash@{${entry.index}} and keep it in the list?\n\n` +
+        "This overwrites the working directory. If a conflict occurs, isomorphic-git " +
+        "does not abort automatically — you resolve it manually afterward.",
     );
     if (!ok) return;
 
@@ -318,9 +321,9 @@ export function mountStashesTile(tile: Tile, repo: GitRepo): StashesTileHandle {
       await withTimeout(
         repo.stashApply(entry.index),
         STASH_TIMEOUT_MS,
-        `aplicar stash@{${entry.index}}`,
+        `apply stash@{${entry.index}}`,
       );
-      notifySuccess("Stash aplicado (ainda está na lista).");
+      notifySuccess("Stash applied (still in the list).");
       await reload();
     } catch (err) {
       li.classList.remove("gl-tags-item--busy");
@@ -335,8 +338,9 @@ export function mountStashesTile(tile: Tile, repo: GitRepo): StashesTileHandle {
     li: HTMLLIElement,
     btn: HTMLButtonElement,
   ): Promise<void> {
-    const ok = window.confirm(
-      `Descartar stash@{${entry.index}} sem aplicar?\n\nIsso não pode ser desfeito.`,
+    const ok = await askConfirm(
+      "Drop stash",
+      `Drop stash@{${entry.index}} without applying it?\n\nThis cannot be undone.`,
     );
     if (!ok) return;
 
@@ -346,7 +350,7 @@ export function mountStashesTile(tile: Tile, repo: GitRepo): StashesTileHandle {
       await withTimeout(
         repo.stashDrop(entry.index),
         STASH_TIMEOUT_MS,
-        `descartar stash@{${entry.index}}`,
+        `drop stash@{${entry.index}}`,
       );
       notifySuccess("Stash discarded.");
       await reload();

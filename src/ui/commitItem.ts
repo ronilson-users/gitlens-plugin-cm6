@@ -36,7 +36,7 @@ export function renderCommitItem(
   const hash = document.createElement("span");
   hash.className = "gl-commit-item__hash";
   hash.textContent = commit.oid.slice(0, 7);
-  hash.title = `Copiar hash completo (${commit.oid})`;
+  hash.title = `Copy full hash (${commit.oid})`;
   hash.setAttribute("role", "button");
   hash.setAttribute("tabindex", "0");
 
@@ -45,7 +45,7 @@ export function renderCommitItem(
     // fallback pra navigator.clipboard, que funciona em WebView Android
     // moderno. Se ambos falharem, só loga — não vale interromper a UI.
     void copyToClipboard(commit.oid).then((ok) => {
-      if (ok) notifyInfo(`Hash copiado: ${commit.oid.slice(0, 7)}`);
+      if (ok) notifyInfo(`Hash copied: ${commit.oid.slice(0, 7)}`);
     });
     options.onClickHash?.(commit);
   };
@@ -133,13 +133,13 @@ export function formatRelativeTime(timestampSeconds: number): string {
   const now = Math.floor(Date.now() / 1000);
   const diff = now - timestampSeconds;
 
-  if (diff < 60) return "agora";
+  if (diff < 60) return "now";
   if (diff < 3600) return `${Math.floor(diff / 60)} min`;
   if (diff < 86400) return `${Math.floor(diff / 3600)} h`;
   if (diff < 604800) return `${Math.floor(diff / 86400)} d`;
 
   const date = new Date(timestampSeconds * 1000);
-  return date.toLocaleDateString("pt-BR", {
+  return date.toLocaleDateString("en-US", {
     day: "2-digit",
     month: "short",
   });

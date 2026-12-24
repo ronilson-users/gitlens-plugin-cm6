@@ -46,8 +46,9 @@ function deferred<T>() {
 function makeFakeTile() {
   const setContent = vi.fn();
   const setBadge = vi.fn();
+  const setMenu = vi.fn();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return { setContent, setBadge } as any;
+  return { setContent, setBadge, setMenu } as any;
 }
 
 /** Linha de status com defaults sensatos — cada teste sobrescreve o que importa. */

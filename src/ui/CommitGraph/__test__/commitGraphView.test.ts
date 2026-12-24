@@ -39,6 +39,24 @@ describe("commitGraphView", () => {
     expect(container.textContent).toContain("commit f");
   });
 
+  it("filtra pela busca e volta ao grafo ao limpar", async () => {
+    const container = document.createElement("div");
+    await createCommitGraphView(container).load(repo);
+    const search = container.querySelector("input")!;
+    const type = (value: string) => {
+      search.value = value;
+      search.dispatchEvent(new Event("input"));
+    };
+
+    type("commit f");
+    expect(container.querySelectorAll("svg")).toHaveLength(1);
+    expect(container.querySelectorAll("path")).toHaveLength(0);
+    expect(container.textContent).toContain("1 of 3 commits");
+
+    type("");
+    expect(container.querySelectorAll("svg")).toHaveLength(3);
+  });
+
   it("abre e fecha os detalhes ao tocar no commit", async () => {
     const container = document.createElement("div");
     await createCommitGraphView(container).load(repo);
@@ -80,6 +98,44 @@ describe("commitGraphView", () => {
     expect(container.textContent).toContain("● main");
     expect(container.textContent).toContain("🏷 v1");
     expect(container.textContent).not.toContain("● feature");
+  });
+
+  it("inclui os commits do upstream com a etiqueta dele", async () => {
+    const r = c("r", 4, "b");
+    const ref = "refs/remotes/origin/main";
+    const { rows, refs } = await loadGraph(
+      {
+        ...repo,
+        log: async (options) => (options?.ref === ref ? [r, b, a] : repo.log(options)),
+        upstream: async () => ({ name: "origin/main", ref }),
+      },
+      50,
+    );
+    expect(rows.map((row) => row.commit.oid)).toEqual(["r", "f", "b", "a"]);
+    expect(refs.get("r")).toEqual(["origin/main"]);
+  });
+
+  it("marca os pendentes e mostra os totais", async () => {
+    const container = document.createElement("div");
+    await createCommitGraphView(container).load({
+      ...repo,
+      syncState: async () => ({
+        label: "main",
+        detached: false,
+        sync: { kind: "tracking", ahead: 1, behind: 1, aheadOids: ["b"], behindOids: ["f"] },
+      }),
+    });
+    expect([...container.querySelectorAll("b")].map((m) => m.textContent)).toEqual(["↓", "↑"]);
+    expect(container.textContent).toContain("↑1 to push · ↓1 to pull");
+  });
+
+  it("avisa quando a branch não foi publicada", async () => {
+    const container = document.createElement("div");
+    await createCommitGraphView(container).load({
+      ...repo,
+      syncState: async () => ({ label: "main", detached: false, sync: { kind: "publish" } }),
+    });
+    expect(container.textContent).toContain("Branch not published");
   });
 
   it("segue sem branch atual nem tags se a fonte falhar", async () => {

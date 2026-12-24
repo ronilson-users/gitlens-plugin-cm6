@@ -29,7 +29,15 @@ export interface SyncSource {
 export type Sync =
   | { kind: "none" }
   | { kind: "publish" }
-  | { kind: "tracking"; ahead: number; behind: number }
+  | {
+      kind: "tracking";
+      ahead: number;
+      behind: number;
+      /** Commits só no local (para enviar). */
+      aheadOids: string[];
+      /** Commits só no upstream (para receber). */
+      behindOids: string[];
+    }
   | { kind: "unknown" };
 
 export interface SyncState {
@@ -38,6 +46,29 @@ export interface SyncState {
   detached: boolean;
   /** null quando a leitura falhou: mostrar só a branch. */
   sync: Sync | null;
+}
+
+export interface Upstream {
+  /** Nome curto, ex.: "origin/main". */
+  name: string;
+  /** Ref completo, para resolver ou ler o log. */
+  ref: string;
+}
+
+/** null quando a branch não tem upstream configurado. */
+export async function readUpstream(
+  getConfig: SyncSource["getConfig"],
+  branch: string,
+): Promise<Upstream | null> {
+  const remote = await getConfig(`branch.${branch}.remote`);
+  const merge = await getConfig(`branch.${branch}.merge`);
+  if (!remote || !merge) return null;
+
+  const short = merge.replace(/^refs\/heads\//, "");
+  // remote "." = o upstream é uma branch local.
+  return remote === "."
+    ? { name: short, ref: merge }
+    : { name: `${remote}/${short}`, ref: `refs/remotes/${remote}/${short}` };
 }
 
 export async function readSyncState(source: SyncSource): Promise<SyncState> {
@@ -64,18 +95,11 @@ async function readSync(
   branch: string,
   head: string,
 ): Promise<Sync> {
-  const remote = await source.getConfig(`branch.${branch}.remote`);
-  const merge = await source.getConfig(`branch.${branch}.merge`);
-  if (!remote || !merge) return { kind: "publish" };
-
-  // remote "." = o upstream é uma branch local.
-  const ref =
-    remote === "."
-      ? merge
-      : `refs/remotes/${remote}/${merge.replace(/^refs\/heads\//, "")}`;
+  const tracked = await readUpstream((path) => source.getConfig(path), branch);
+  if (!tracked) return { kind: "publish" };
 
   try {
-    const upstream = await source.resolveRef(ref);
+    const upstream = await source.resolveRef(tracked.ref);
     return await countAheadBehind(source, head, upstream);
   } catch (err) {
     console.warn("[GitLens] syncState: upstream ilegível:", err);
@@ -92,7 +116,9 @@ async function countAheadBehind(
   head: string,
   upstream: string,
 ): Promise<Sync> {
-  if (head === upstream) return { kind: "tracking", ahead: 0, behind: 0 };
+  if (head === upstream) {
+    return { kind: "tracking", ahead: 0, behind: 0, aheadOids: [], behindOids: [] };
+  }
 
   const flags = new Map<string, number>();
   const nodes = new Map<string, CommitNode>();
@@ -125,13 +151,15 @@ async function countAheadBehind(
     }
   }
 
-  let ahead = 0;
-  let behind = 0;
-  for (const flag of flags.values()) {
-    if (flag === LOCAL) ahead++;
-    else if (flag === REMOTE) behind++;
+  const aheadOids: string[] = [];
+  const behindOids: string[] = [];
+  for (const [oid, flag] of flags) {
+    if (flag === LOCAL) aheadOids.push(oid);
+    else if (flag === REMOTE) behindOids.push(oid);
   }
+  const ahead = aheadOids.length;
+  const behind = behindOids.length;
   if (ahead > LIMIT || behind > LIMIT) return { kind: "unknown" };
 
-  return { kind: "tracking", ahead, behind };
+  return { kind: "tracking", ahead, behind, aheadOids, behindOids };
 }

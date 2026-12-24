@@ -1,7 +1,7 @@
 {
   "$schema": "https://acode.app/schema/plugin/v0.1.0.json",
-  "id": "rsjronilson.gitlens.acode",
-  "name": "Git Lens Acode",
+  "id": "rsjronilson.gitscopelens",
+  "name": "Git Scope Lens",
   "main": "main.js",
   "version": "1.0.0",
   "readme": "readme.md",
