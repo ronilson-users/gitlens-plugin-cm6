@@ -38,5 +38,6 @@ pack-zip.js
 skills-lock.json
 scripts/
 .claude/
+dist/main.js
 
 
