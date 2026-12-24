@@ -101,7 +101,7 @@ export function renderCommitEmpty(message: string): HTMLLIElement {
 // Helpers internos
 // ==========================================================
 
-async function copyToClipboard(text: string): Promise<boolean> {
+export async function copyToClipboard(text: string): Promise<boolean> {
   try {
     const clipboard = (window as any).acode?.require?.("clipboard") as
       { copy?: (text: string) => Promise<void> | void } | undefined;

@@ -7,12 +7,15 @@ import type { ChangedFile, CommitInfo, GitRepo } from "../../core/git/gitRepo";
 import type { SyncState } from "../../core/git/syncState";
 import { groupContributors } from "../../core/git/contributors";
 import { createAvatar } from "../avatar";
+import { copyToClipboard } from "../commitItem";
+import { notifyInfo, notifyWarning } from "../notify";
+import { commitUrl } from "./commitLink";
 import { collapseContext, diffLines } from "./diff";
 import { isFiltering, matchesCommit, type GraphFilter } from "./graphFilter";
 import { layoutGraph, sortCommits, type GraphRow } from "./graphLayout";
 
 export type GraphSource = Pick<GitRepo, "listBranches" | "log" | "changedFiles" | "fileVersions"> &
-  Partial<Pick<GitRepo, "currentBranch" | "listTagTargets" | "upstream" | "syncState">>;
+  Partial<Pick<GitRepo, "currentBranch" | "listTagTargets" | "upstream" | "syncState" | "listRemotes">>;
 
 interface RowLabels {
   branches: string[];
@@ -258,6 +261,29 @@ function renderFile(repo: GraphSource, oid: string, file: ChangedFile): HTMLElem
   return wrapper;
 }
 
+/** Copia e avisa o resultado. */
+async function copy(text: string, label: string): Promise<void> {
+  if (await copyToClipboard(text)) notifyInfo(`${label} copied.`);
+  else notifyWarning(`Could not copy ${label.toLowerCase()}.`);
+}
+
+/** Botões "Copy hash" e, se o host do remote for conhecido, "Copy link". */
+function renderCopyActions(repo: GraphSource, oid: string): HTMLElement {
+  const bar = el("div", "display:flex;gap:8px;margin-top:6px;");
+  const add = (label: string, what: string, text: string) => {
+    const button = el("button", "padding:6px 12px;", label);
+    button.addEventListener("click", () => void copy(text, what));
+    bar.appendChild(button);
+  };
+  add("Copy hash", "Hash", oid);
+  void settle(() => repo.listRemotes?.(), []).then((remotes) => {
+    const remote = remotes.find((r) => r.remote === "origin") ?? remotes[0];
+    const url = remote && commitUrl(remote.url, oid);
+    if (url) add("Copy link", "Link", url);
+  });
+  return bar;
+}
+
 /** Painel aberto abaixo do commit, mantendo as linhas do graph à esquerda. */
 function renderDetails(
   row: GraphRow<CommitInfo>,
@@ -293,6 +319,7 @@ function renderDetails(
     author,
     el("div", "opacity:0.6;", date),
     el("div", "opacity:0.6;", commit.oid),
+    renderCopyActions(repo, commit.oid),
   );
 
   const files = el("div", "margin-top:8px;", "Loading files...");
