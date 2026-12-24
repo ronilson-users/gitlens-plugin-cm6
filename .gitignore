@@ -35,6 +35,5 @@ github-sync.sh
 .gitkeep
 dist/main.js
 pack-zip.js
-.claude/
 skills-lock.json
 
