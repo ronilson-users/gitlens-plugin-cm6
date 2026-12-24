@@ -180,6 +180,17 @@ export class Sidebar {
         this.statusBarHandle.setStatus("Not a Git repository", "warning");
         break;
 
+      case "linked-worktree":
+        this.contentEl.appendChild(
+          this.renderMessage(
+            "Linked worktrees are not supported yet. Open the main repository.",
+            "warning",
+            ICON_WARNING,
+          ),
+        );
+        this.statusBarHandle.setStatus("Linked worktree", "warning");
+        break;
+
       case "ready":
         this.contentEl.appendChild(this.renderReady(state.dir));
         break;
