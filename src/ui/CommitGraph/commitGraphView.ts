@@ -8,14 +8,19 @@ import type { SyncState } from "../../core/git/syncState";
 import { groupContributors } from "../../core/git/contributors";
 import { createAvatar } from "../avatar";
 import { copyToClipboard } from "../commitItem";
-import { notifyInfo, notifyWarning } from "../notify";
+import { askConfirm } from "../confirmDialog";
+import { notifyError, notifyInfo, notifyWarning } from "../notify";
 import { commitUrl } from "./commitLink";
 import { collapseContext, diffLines } from "./diff";
 import { isFiltering, matchesCommit, type GraphFilter } from "./graphFilter";
 import { layoutGraph, sortCommits, type GraphRow } from "./graphLayout";
 
 export type GraphSource = Pick<GitRepo, "listBranches" | "log" | "changedFiles" | "fileVersions"> &
-  Partial<Pick<GitRepo, "currentBranch" | "listTagTargets" | "upstream" | "syncState" | "listRemotes">>;
+  Partial<Pick<GitRepo, "currentBranch" | "listTagTargets" | "upstream" | "syncState" | "listRemotes" |
+    "hasUncommittedChanges" | "checkoutBranch">>;
+
+/** Faz o checkout do commit; o botão fica desativado enquanto roda. */
+type Checkout = (button: HTMLButtonElement) => Promise<void>;
 
 interface RowLabels {
   branches: string[];
@@ -68,6 +73,7 @@ export async function loadGraph(repo: GraphSource, depth: number) {
     refs,
     tags,
     current,
+    branches,
     sync,
     headOid: logs[0][0]?.oid ?? null,
     hasMore: logs.some((l) => l.length === depth),
@@ -261,6 +267,16 @@ function renderFile(repo: GraphSource, oid: string, file: ChangedFile): HTMLElem
   return wrapper;
 }
 
+/** Botão com o mesmo visual das tiles (css/components/_button.scss). */
+function actionButton(label: string, style = ""): HTMLButtonElement {
+  const button = el("button", style, label) as HTMLButtonElement;
+  button.type = "button";
+  button.className = "gl-btn gl-btn--outline gl-btn--sm gl-btn--auto";
+  // A borda do tema some no fundo escuro.
+  button.style.borderColor = "rgba(128,128,128,0.45)";
+  return button;
+}
+
 /** Copia e avisa o resultado. */
 async function copy(text: string, label: string): Promise<void> {
   if (await copyToClipboard(text)) notifyInfo(`${label} copied.`);
@@ -269,9 +285,9 @@ async function copy(text: string, label: string): Promise<void> {
 
 /** Botões "Copy hash" e, se o host do remote for conhecido, "Copy link". */
 function renderCopyActions(repo: GraphSource, oid: string): HTMLElement {
-  const bar = el("div", "display:flex;gap:8px;margin-top:6px;");
+  const bar = el("div", "display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;");
   const add = (label: string, what: string, text: string) => {
-    const button = el("button", "padding:6px 12px;", label);
+    const button = actionButton(label);
     button.addEventListener("click", () => void copy(text, what));
     bar.appendChild(button);
   };
@@ -290,6 +306,7 @@ function renderDetails(
   width: number,
   repo: GraphSource,
   titleTruncated: boolean,
+  checkout: Checkout | null,
 ): HTMLElement {
   const { commit } = row;
   const panel = el("div", "display:flex;gap:6px;padding:0 8px;");
@@ -315,11 +332,18 @@ function renderDetails(
     createAvatar(commit.author.name, commit.author.email, AVATAR_DETAILS),
     el("span", "", `${commit.author.name} <${commit.author.email}>`),
   );
+  const actions = renderCopyActions(repo, commit.oid);
+  if (checkout) {
+    // order: fica depois de "Copy link", que chega mais tarde.
+    const button = actionButton("Checkout", "order:1;");
+    button.addEventListener("click", () => void checkout(button));
+    actions.appendChild(button);
+  }
   box.append(
     author,
     el("div", "opacity:0.6;", date),
     el("div", "opacity:0.6;", commit.oid),
-    renderCopyActions(repo, commit.oid),
+    actions,
   );
 
   const files = el("div", "margin-top:8px;", "Loading files...");
@@ -332,7 +356,7 @@ function renderDetails(
         files.appendChild(renderFile(repo, commit.oid, file));
       }
       if (list.length > FILES_SHOWN) {
-        const all = el("button", "display:block;margin:8px 0;padding:6px 12px;", `Show all (${list.length})`);
+        const all = actionButton(`Show all (${list.length})`, "display:flex;margin:8px 0;");
         all.addEventListener("click", () => {
           all.remove();
           for (const file of list.slice(FILES_SHOWN)) {
@@ -370,7 +394,7 @@ export function createCommitGraphView(container: HTMLElement) {
     if (depth === PAGE_SIZE) message("Loading histories...");
 
     try {
-      const { rows, refs, tags, current, sync, headOid, hasMore } = await loadGraph(repo, depth);
+      const { rows, refs, tags, current, branches, sync, headOid, hasMore } = await loadGraph(repo, depth);
       if (myToken !== token) return; // resposta antiga
       if (rows.length === 0) {
         message("No commits yet.");
@@ -382,6 +406,40 @@ export function createCommitGraphView(container: HTMLElement) {
       const tracked = sync?.sync?.kind === "tracking" ? sync.sync : null;
       const ahead = new Set(tracked?.aheadOids);
       const behind = new Set(tracked?.behindOids);
+
+      const checkoutOf = (oid: string): Checkout | null => {
+        if (!repo.checkoutBranch || !repo.hasUncommittedChanges) return null;
+        // Ponta de uma branch local: entra nela em vez de soltar o HEAD.
+        const tips = (refs.get(oid) ?? []).filter((name) => branches.includes(name));
+        const branch = tips.includes("main") ? "main" : tips[0];
+        // O HEAD já está aberto; solto na ponta de uma branch, dá para voltar.
+        if (oid === headOid && !(current === null && branch)) return null;
+        const target = branch ?? oid.slice(0, 7);
+        return async (button) => {
+          button.disabled = true;
+          try {
+            if (await repo.hasUncommittedChanges!()) {
+              notifyWarning("Commit or stash your changes before checkout.");
+              return;
+            }
+            const ok = await askConfirm(
+              "Checkout commit",
+              branch
+                ? `Switch to branch ${branch}?`
+                : `Checkout ${target}? HEAD will be detached. Use the Branch tile to go back.`,
+            );
+            if (!ok) return;
+            await repo.checkoutBranch!(branch ?? oid);
+            notifyInfo(`Checked out ${target}.`);
+            await load(repo, depth);
+          } catch (err) {
+            console.error("[CommitGraph] checkout failed:", err);
+            notifyError("Checkout failed.");
+          } finally {
+            button.disabled = false;
+          }
+        };
+      };
 
       const renderItem = (row: GraphRow<CommitInfo>, width: number): HTMLElement => {
         const item = el("div", "");
@@ -403,7 +461,7 @@ export function createCommitGraphView(container: HTMLElement) {
             // O último span do título é a mensagem (antes vêm as branches).
             const title = line.lastElementChild?.firstElementChild?.lastElementChild;
             const truncated = !!title && title.scrollWidth > title.clientWidth;
-            details = renderDetails(row, width, repo, truncated);
+            details = renderDetails(row, width, repo, truncated, checkoutOf(oid));
             item.appendChild(details);
           }
         });
@@ -468,7 +526,7 @@ export function createCommitGraphView(container: HTMLElement) {
 
       const nodes: HTMLElement[] = [toolbar, list];
       if (hasMore) {
-        const more = el("button", "display:block;margin:12px auto;padding:8px 16px;", "Load more");
+        const more = actionButton("Load more", "display:flex;margin:12px auto;");
         more.addEventListener("click", () => void load(repo, depth + PAGE_SIZE));
         nodes.push(more);
       }

@@ -134,18 +134,26 @@ async function loadAndRender(
     return;
   }
 
+  // HEAD solto: sem branch atual, a lista sozinha não diz onde se está.
+  const detachedAt = current === null ? await repo.readHeadOid() : "";
+
   if (myToken !== getToken()) return; // resposta obsoleta
-  tile.setContent(
-    renderTileBody(
-      tile,
-      repo,
-      branches,
-      current,
-      headWatcher,
-      checkoutState,
-      getToken,
-    ),
+  const body = renderTileBody(
+    tile,
+    repo,
+    branches,
+    current,
+    headWatcher,
+    checkoutState,
+    getToken,
   );
+  if (detachedAt) {
+    const note = document.createElement("p");
+    note.className = "gl-message";
+    note.textContent = `HEAD detached at ${detachedAt.slice(0, 7)}. Tap a branch to go back.`;
+    body.prepend(note);
+  }
+  tile.setContent(body);
 }
 
 /**
