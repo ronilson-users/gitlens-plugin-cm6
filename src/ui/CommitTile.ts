@@ -39,9 +39,9 @@ export function mountCommitTile(
 
   const textarea = document.createElement("textarea");
   textarea.className = "gl-commit-message";
-  textarea.placeholder = "Menssage do commit...";
+  textarea.placeholder = "Commit message...";
   textarea.rows = 3;
-  textarea.setAttribute("aria-label", "Mensagem do commit");
+  textarea.setAttribute("aria-label", "Commit message");
 
   const commitBtn = document.createElement("button");
   commitBtn.type = "button";
@@ -60,7 +60,7 @@ export function mountCommitTile(
 
     commitBtn.disabled = !canCommit;
     commitBtn.textContent =
-      stagedCount === 0 ? "Nada staged" : `Commit (${stagedCount})`;
+      stagedCount === 0 ? "Nothing staged" : `Commit (${stagedCount})`;
 
     tile.setBadge(stagedCount > 0 ? String(stagedCount) : null);
   }
@@ -70,16 +70,16 @@ export function mountCommitTile(
 
     const message = textarea.value.trim();
     if (!message) {
-      notifyWarning("Escreva uma mensagem de commit.");
+      notifyWarning("Write a commit message.");
       return;
     }
     if (stagedCount === 0) {
-      notifyWarning("Nenhum arquivo staged.");
+      notifyWarning("No staged files.");
       return;
     }
     if (!isAuthorConfigured()) {
       notifyWarning(
-        "Configure o autor (nome + email) antes de commitar.",
+        "Set up the author (name + email) before committing.",
       );
       return;
     }
@@ -90,7 +90,7 @@ export function mountCommitTile(
     const author = await repo.getAuthor();
     if (!author) {
       notifyWarning(
-        "Configure o autor (nome + email) antes de commitar.",
+        "Set up the author (name + email) before committing.",
       );
       return;
     }
@@ -100,7 +100,7 @@ export function mountCommitTile(
     try {
       await repo.commit(message, author);
       textarea.value = "";
-      notifySuccess("Commit criado.");
+      notifySuccess("Commit created.");
       for (const fn of commitListeners) fn();
     } catch (err) {
       notifyGitError(err);
