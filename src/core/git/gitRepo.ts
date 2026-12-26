@@ -436,6 +436,67 @@ export class GitRepo {
   }
 
   /**
+   * Reaplica os commits da branch atual sobre `target`. Os cherry-picks rodam
+   * numa branch temporária (sem tocar nos arquivos), então a branch original
+   * só anda se todos derem certo. Quem chama garante que não há pendências.
+   */
+  async rebaseOnto(
+    target: string,
+    committer: GitAuthor,
+  ): Promise<"rebased" | "fast-forward" | "up-to-date"> {
+    const branch = await this.currentBranch();
+    if (branch === null) throw new Error("HEAD solto: troque para uma branch.");
+    const fs = this.fs;
+    const dir = this.dir;
+    const contains = async (oid: string, ancestor: string) =>
+      oid === ancestor ||
+      (await git.isDescendent({ fs, dir, oid, ancestor, depth: -1 }));
+
+    const head = await git.resolveRef({ fs, dir, ref: "HEAD" });
+    if (await contains(head, target)) return "up-to-date";
+    if (await contains(target, head)) {
+      await this.fastForward(target);
+      return "fast-forward";
+    }
+
+    const pending: string[] = [];
+    let oid = head;
+    while (!(await contains(target, oid))) {
+      const { commit } = await git.readCommit({ fs, dir, oid });
+      if (commit.parent.length !== 1) {
+        throw new Error("Rebase com commits de merge não é suportado.");
+      }
+      pending.unshift(oid);
+      oid = commit.parent[0];
+    }
+
+    const temp = "gitlens-rebase-tmp";
+    const pointHead = (name: string) =>
+      git.writeRef({
+        fs,
+        dir,
+        ref: "HEAD",
+        value: `refs/heads/${name}`,
+        symbolic: true,
+        force: true,
+      });
+    let tip = target;
+    await git.writeRef({ fs, dir, ref: `refs/heads/${temp}`, value: target, force: true });
+    try {
+      await pointHead(temp);
+      for (const next of pending) {
+        tip = await git.cherryPick({ fs, dir, oid: next, committer });
+      }
+    } finally {
+      await pointHead(branch);
+      await git.deleteRef({ fs, dir, ref: `refs/heads/${temp}` });
+    }
+
+    await this.fastForward(tip);
+    return "rebased";
+  }
+
+  /**
    * Avança a branch atual até `target`, que deve descender do HEAD (quem
    * chama confere). Grava só os arquivos que diferem; a ref muda por último,
    * então uma falha no checkout não move a branch.

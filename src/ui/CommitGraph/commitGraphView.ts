@@ -17,7 +17,7 @@ import { layoutGraph, sortCommits, type GraphRow } from "./graphLayout";
 
 export type GraphSource = Pick<GitRepo, "listBranches" | "log" | "changedFiles" | "fileVersions"> &
   Partial<Pick<GitRepo, "currentBranch" | "listTagTargets" | "upstream" | "syncState" | "listRemotes" |
-    "hasUncommittedChanges" | "checkoutBranch" | "getAuthor" | "mergeInto" | "cherryPickCommit">>;
+    "hasUncommittedChanges" | "checkoutBranch" | "getAuthor" | "mergeInto" | "cherryPickCommit" | "rebaseOnto">>;
 
 /** Faz o checkout do commit; o botão fica desativado enquanto roda. */
 type Checkout = (button: HTMLButtonElement) => Promise<void>;
@@ -309,6 +309,7 @@ function renderDetails(
   checkout: Checkout | null,
   merge: Checkout | null,
   cherryPick: Checkout | null,
+  rebase: Checkout | null,
 ): HTMLElement {
   const { commit } = row;
   const panel = el("div", "display:flex;gap:6px;padding:0 8px;");
@@ -349,6 +350,11 @@ function renderDetails(
   if (cherryPick) {
     const button = actionButton("Cherry-pick", "order:3;");
     button.addEventListener("click", () => void cherryPick(button));
+    actions.appendChild(button);
+  }
+  if (rebase) {
+    const button = actionButton("Rebase", "order:4;");
+    button.addEventListener("click", () => void rebase(button));
     actions.appendChild(button);
   }
   box.append(
@@ -525,6 +531,42 @@ export function createCommitGraphView(container: HTMLElement) {
         };
       };
 
+      const rebaseOf = (oid: string): Checkout | null => {
+        if (!repo.rebaseOnto || !repo.getAuthor || !repo.hasUncommittedChanges) return null;
+        if (current === null || oid === headOid) return null;
+        const tip = (refs.get(oid) ?? []).find((name) => branches.includes(name));
+        const label = tip ?? oid.slice(0, 7);
+        return async (button) => {
+          button.disabled = true;
+          try {
+            if (await repo.hasUncommittedChanges!()) {
+              notifyWarning("Commit or stash your changes before rebase.");
+              return;
+            }
+            const author = await repo.getAuthor!();
+            if (!author) {
+              notifyWarning("Configure the author before rebase.");
+              return;
+            }
+            const question = `Rebase ${current} onto ${label}? This rewrites history; pushed commits will need a force push.`;
+            if (!(await askConfirm("Rebase", question))) return;
+            const result = await repo.rebaseOnto!(oid, author);
+            if (result === "up-to-date") {
+              notifyInfo("Already up to date.");
+              return;
+            }
+            notifyInfo(`Rebased ${current} onto ${label}.`);
+            await load(repo, depth);
+          } catch (err) {
+            console.error("[CommitGraph] rebase failed:", err);
+            const conflict = (err as { code?: string }).code === "MergeConflictError";
+            notifyError(conflict ? "Rebase has conflicts. Your branch was not changed." : "Rebase failed.");
+          } finally {
+            button.disabled = false;
+          }
+        };
+      };
+
       const renderItem = (row: GraphRow<CommitInfo>, width: number): HTMLElement => {
         const item = el("div", "");
         const oid = row.commit.oid;
@@ -545,7 +587,7 @@ export function createCommitGraphView(container: HTMLElement) {
             // O último span do título é a mensagem (antes vêm as branches).
             const title = line.lastElementChild?.firstElementChild?.lastElementChild;
             const truncated = !!title && title.scrollWidth > title.clientWidth;
-            details = renderDetails(row, width, repo, truncated, checkoutOf(oid), mergeOf(oid), cherryPickOf(row.commit));
+            details = renderDetails(row, width, repo, truncated, checkoutOf(oid), mergeOf(oid), cherryPickOf(row.commit), rebaseOf(oid));
             item.appendChild(details);
           }
         });
