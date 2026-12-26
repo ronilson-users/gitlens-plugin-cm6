@@ -20,6 +20,7 @@ import { mountStashesTile } from "./StashesTile";
 import { mountStartGuideTile } from "./StartGuideTile";
 import { mountWorktreeTile } from "./WorktreeTile";
 import { mountContributorsTile } from "./ContributorsTile";
+import { mountSearchCompareTile } from "./SearchCompareTile";
 
 import {
   ICON_START_GUIDE,
@@ -324,6 +325,7 @@ private renderNotARepo(dir: string): HTMLElement {
       } catch (err) {
         console.warn("[GitLens] statusbar:", err);
       }
+    // eslint-disable-next-line no-extra-semi
     };
 
     const unsubscribe = watcher.store.subscribe(() => void reload());
@@ -615,13 +617,6 @@ private renderNotARepo(dir: string): HTMLElement {
         accentColor: "var(--git-ignored)",
         highlightOpen: true,
       },
-      {
-        title: "Search & Compare",
-        defaultOpen: false,
-        icon: ICON_SEARCH,
-        accentColor: "var(--git-ignored)",
-        highlightOpen: true,
-      },
     ];
 
     for (const options of placeholderTiles) {
@@ -629,6 +624,16 @@ private renderNotARepo(dir: string): HTMLElement {
       tile.setContent("Em construção...");
       wrapper.appendChild(tile.element);
     }
+
+    const compareTile = new Tile({
+      title: "Search & Compare",
+      defaultOpen: false,
+      icon: ICON_SEARCH,
+      accentColor: "var(--accent-color)",
+      highlightOpen: true,
+    });
+    wrapper.appendChild(compareTile.element);
+    this.cleanups.push(mountSearchCompareTile(compareTile, repo).unsubscribe);
 
     // ---------------------------------------------------------------
     // Reload pós-commit — registrado aqui, DEPOIS que todos os handles
@@ -664,8 +669,6 @@ private renderNotARepo(dir: string): HTMLElement {
     return wrapper;
   }
 
-
-  
   /**
    * Desmonta tudo que foi montado em renderReady: subscriptions,
    * watchers e callbacks. Chamado antes de reconstruir a UI (mudou

@@ -243,7 +243,7 @@ async function renderDiff(repo: GraphSource, oid: string, path: string, box: HTM
 }
 
 /** Um arquivo da lista; tocar no nome abre e fecha o diff. */
-function renderFile(repo: GraphSource, oid: string, file: ChangedFile): HTMLElement {
+export function renderFile(repo: GraphSource, oid: string, file: ChangedFile): HTMLElement {
   const [letter, color] = STATUS[file.status];
   const wrapper = el("div", "");
   const name = el("div", "display:flex;gap:6px;padding:5px 0;");

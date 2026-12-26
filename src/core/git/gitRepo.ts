@@ -843,6 +843,43 @@ export class GitRepo {
     }
   }
 
+  /** Commits e arquivos que separam duas branches (ou refs). */
+  async compare(base: string, target: string) {
+    const resolve = (ref: string) => git.resolveRef({ fs: this.fs, dir: this.dir, ref });
+    const [baseOid, targetOid] = await Promise.all([resolve(base), resolve(target)]);
+    const [baseLog, targetLog] = await Promise.all([
+      this.log({ ref: baseOid }),
+      this.log({ ref: targetOid }),
+    ]);
+    const inBase = new Set(baseLog.map((c) => c.oid));
+    const inTarget = new Set(targetLog.map((c) => c.oid));
+
+    return {
+      baseOid,
+      targetOid,
+      ahead: targetLog.filter((c) => !inBase.has(c.oid)),
+      behind: baseLog.filter((c) => !inTarget.has(c.oid)),
+      files: await this.diffTrees(targetOid, baseOid),
+    };
+  }
+
+  /** Conteúdo de um arquivo nos dois lados; null = não existe ali. */
+  async compareVersions(
+    baseOid: string,
+    targetOid: string,
+    filepath: string,
+  ): Promise<{ before: Uint8Array | null; after: Uint8Array | null }> {
+    const read = async (oid: string) => {
+      try {
+        return await this.readBlobAt(oid, filepath);
+      } catch (err) {
+        if ((err as { code?: string }).code === "NotFoundError") return null;
+        throw err;
+      }
+    };
+    return { before: await read(baseOid), after: await read(targetOid) };
+  }
+
   /**
    * Arquivos alterados por um commit, comparando com o primeiro pai (no
    * commit inicial, tudo conta como adicionado).
