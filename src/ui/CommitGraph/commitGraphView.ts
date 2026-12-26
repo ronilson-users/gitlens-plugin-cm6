@@ -17,7 +17,7 @@ import { layoutGraph, sortCommits, type GraphRow } from "./graphLayout";
 
 export type GraphSource = Pick<GitRepo, "listBranches" | "log" | "changedFiles" | "fileVersions"> &
   Partial<Pick<GitRepo, "currentBranch" | "listTagTargets" | "upstream" | "syncState" | "listRemotes" |
-    "hasUncommittedChanges" | "checkoutBranch">>;
+    "hasUncommittedChanges" | "checkoutBranch" | "getAuthor" | "mergeInto">>;
 
 /** Faz o checkout do commit; o botão fica desativado enquanto roda. */
 type Checkout = (button: HTMLButtonElement) => Promise<void>;
@@ -307,6 +307,7 @@ function renderDetails(
   repo: GraphSource,
   titleTruncated: boolean,
   checkout: Checkout | null,
+  merge: Checkout | null,
 ): HTMLElement {
   const { commit } = row;
   const panel = el("div", "display:flex;gap:6px;padding:0 8px;");
@@ -337,6 +338,11 @@ function renderDetails(
     // order: fica depois de "Copy link", que chega mais tarde.
     const button = actionButton("Checkout", "order:1;");
     button.addEventListener("click", () => void checkout(button));
+    actions.appendChild(button);
+  }
+  if (merge) {
+    const button = actionButton("Merge", "order:2;");
+    button.addEventListener("click", () => void merge(button));
     actions.appendChild(button);
   }
   box.append(
@@ -439,7 +445,45 @@ export function createCommitGraphView(container: HTMLElement) {
             button.disabled = false;
           }
         };
+      // eslint-disable-next-line no-extra-semi
       };
+
+      const mergeOf = (oid: string): Checkout | null => {
+        if (!repo.mergeInto || !repo.getAuthor || !repo.hasUncommittedChanges) return null;
+        // Só faz sentido com uma branch atual e um commit que não seja o HEAD.
+        if (current === null || oid === headOid) return null;
+        const tip = (refs.get(oid) ?? []).find((name) => branches.includes(name));
+        const source = tip ?? oid;
+        const label = tip ?? oid.slice(0, 7);
+        return async (button) => {
+          button.disabled = true;
+          try {
+            if (await repo.hasUncommittedChanges!()) {
+              notifyWarning("Commit or stash your changes before merge.");
+              return;
+            }
+            const author = await repo.getAuthor!();
+            if (!author) {
+              notifyWarning("Configure the author before merge.");
+              return;
+            }
+            if (!(await askConfirm("Merge", `Merge ${label} into ${current}?`))) return;
+            const result = await repo.mergeInto!(source, author);
+            if (result === "up-to-date") {
+              notifyInfo("Already up to date.");
+              return;
+            }
+            notifyInfo(`Merged ${label} into ${current}.`);
+            await load(repo, depth);
+          } catch (err) {
+            console.error("[CommitGraph] merge failed:", err);
+            const conflict = (err as { code?: string }).code === "MergeConflictError";
+            notifyError(conflict ? "Merge has conflicts. Nothing was changed." : "Merge failed.");
+          } finally {
+            button.disabled = false;
+          }
+        };
+      }
 
       const renderItem = (row: GraphRow<CommitInfo>, width: number): HTMLElement => {
         const item = el("div", "");
@@ -461,13 +505,13 @@ export function createCommitGraphView(container: HTMLElement) {
             // O último span do título é a mensagem (antes vêm as branches).
             const title = line.lastElementChild?.firstElementChild?.lastElementChild;
             const truncated = !!title && title.scrollWidth > title.clientWidth;
-            details = renderDetails(row, width, repo, truncated, checkoutOf(oid));
+            details = renderDetails(row, width, repo, truncated, checkoutOf(oid), mergeOf(oid));
             item.appendChild(details);
           }
         });
         item.appendChild(line);
         return item;
-      };
+      }
 
       const count = el("div", "font-size:13px;opacity:0.6;");
       const renderList = () => {

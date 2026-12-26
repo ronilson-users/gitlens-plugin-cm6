@@ -380,6 +380,35 @@ export class GitRepo {
   }
 
   /**
+   * Faz o merge de `theirs` (branch ou OID) na branch atual. Quem chama
+   * garante que não há mudanças pendentes. Com conflito, o isomorphic-git
+   * lança MergeConflictError e nada é alterado.
+   */
+  async mergeInto(
+    theirs: string,
+    author: GitAuthor,
+  ): Promise<"merged" | "fast-forward" | "up-to-date"> {
+    const branch = await this.currentBranch();
+    if (branch === null) throw new Error("HEAD solto: troque para uma branch.");
+
+    const result = await git.merge({
+      fs: this.fs,
+      dir: this.dir,
+      ours: branch,
+      theirs,
+      author,
+      message: `Merge ${theirs} into ${branch}`,
+      // A ref só anda no fastForward, depois de os arquivos serem gravados.
+      noUpdateBranch: true,
+    });
+    if (result.alreadyMerged) return "up-to-date";
+    if (!result.oid) throw new Error("Merge sem resultado.");
+
+    await this.fastForward(result.oid);
+    return result.fastForward ? "fast-forward" : "merged";
+  }
+
+  /**
    * Avança a branch atual até `target`, que deve descender do HEAD (quem
    * chama confere). Grava só os arquivos que diferem; a ref muda por último,
    * então uma falha no checkout não move a branch.

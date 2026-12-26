@@ -316,6 +316,7 @@ class GitlensPlugin {
     return state?.status === "ready" ? { dir: state.dir } : null;
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private getActiveRepo(): /* GitRepo */ any | null {
     return this.sidebar?.getActiveRepo?.() ?? null;
     // Ideal: resolver pelo workspace/folder, independente da UI
@@ -494,6 +495,7 @@ class GitlensPlugin {
     this.commitsGraphPage?.close();
     this.commitsGraphPage = null;
 
+    // eslint-disable-next-line no-console
     console.log("Plugin destruído");
   }
 }
