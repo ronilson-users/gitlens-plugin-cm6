@@ -1,5 +1,6 @@
 
 import * as git from "isomorphic-git";
+import { track } from "./busy";
 import http from "isomorphic-git/http/web";
 import { createSyncSource } from "./syncSource";
 import { readSyncState, readUpstream, type SyncState, type Upstream } from "./syncState";
@@ -1328,4 +1329,20 @@ export class GitRepo {
   async stashDrop(refIdx: number): Promise<void> {
     await git.stash({ fs: this.fs, dir: this.dir, op: "drop", refIdx });
   }
+}
+// Toda operação que altera o repositório trava a troca de projeto (ver busy.ts).
+const MUTATIONS: (keyof GitRepo)[] = [
+  "initRepository", "checkoutBranch", "mergeInto", "cherryPickCommit", "rebaseOnto",
+  "fastForward", "createBranch", "deleteBranch", "add", "addAll", "unstage", "remove",
+  "discardChanges", "commit", "amend", "createTag", "deleteTag", "push", "pull",
+  "setAuthor", "addRemote", "deleteRemote", "stashPush", "stashApply", "stashPop",
+  "stashDrop",
+];
+type Method = (...args: unknown[]) => Promise<unknown>;
+const proto = GitRepo.prototype as unknown as Record<string, Method>;
+for (const name of MUTATIONS) {
+  const original = proto[name];
+  proto[name] = function (this: GitRepo, ...args: unknown[]) {
+    return track(() => original.apply(this, args));
+  };
 }

@@ -20,6 +20,8 @@ import { mountStashesTile } from "./StashesTile";
 import { mountStartGuideTile } from "./StartGuideTile";
 import { mountWorktreeTile } from "./WorktreeTile";
 import { mountContributorsTile } from "./ContributorsTile";
+import { mountRepositoriesTile } from "./RepositoriesTile";
+import { getActiveFolder } from "../core/watchers/activeFolder";
 import { mountSearchCompareTile } from "./SearchCompareTile";
 
 import {
@@ -196,6 +198,26 @@ export class Sidebar {
         this.contentEl.appendChild(this.renderReady(state.dir));
         break;
     }
+
+    // Sem isso, escolher uma pasta sem Git deixaria o usuário preso nela.
+    if (
+      (state.status === "not-a-repo" || state.status === "linked-worktree") &&
+      (window.addedFolder?.length ?? 0) > 1
+    ) {
+      this.contentEl.prepend(this.createRepositoriesTile(true));
+    }
+  }
+
+  private createRepositoriesTile(open = false): HTMLElement {
+    const tile = new Tile({
+      title: "Repositories",
+      defaultOpen: open,
+      icon: ICON_FOLDER,
+      accentColor: "var(--accent-color)",
+      highlightOpen: true,
+    });
+    this.cleanups.push(mountRepositoriesTile(tile).unsubscribe);
+    return tile.element;
   }
 
   private renderMessage(
@@ -321,7 +343,11 @@ private renderNotARepo(dir: string): HTMLElement {
       const mine = ++token;
       try {
         const state = await readSyncState(source);
-        if (!disposed && mine === token) bar?.showSync(state);
+        if (disposed || mine !== token) return;
+        // Com várias pastas, o nome do projeto evita push no lugar errado.
+        const project =
+          (window.addedFolder?.length ?? 0) > 1 ? getActiveFolder()?.title : undefined;
+        bar?.showSync(project ? { ...state, label: `${project} · ${state.label}` } : state);
       } catch (err) {
         console.warn("[GitLens] statusbar:", err);
       }
@@ -364,6 +390,7 @@ private renderNotARepo(dir: string): HTMLElement {
       highlightOpen: true,
     });
     wrapper.appendChild(guideTile.element);
+    wrapper.appendChild(this.createRepositoriesTile());
     const guideHandle = mountStartGuideTile(guideTile, repo, {
       onFilesChanged: () => changesHandle.reload(), // ajuste ao nome que o seu handle expõe
     });
@@ -608,16 +635,7 @@ private renderNotARepo(dir: string): HTMLElement {
     // ---------------------------------------------------------------
     ///  Placeholders Nunca remover sempre deixar um — próximas sessões)
     // ---------------------------------------------------------------
-    const placeholderTiles: TileOptions[] = [
-     
-      {
-        title: "Repositories",
-        defaultOpen: false,
-        icon: ICON_FOLDER,
-        accentColor: "var(--git-ignored)",
-        highlightOpen: true,
-      },
-    ];
+    const placeholderTiles: TileOptions[] = [];
 
     for (const options of placeholderTiles) {
       const tile = new Tile(options);

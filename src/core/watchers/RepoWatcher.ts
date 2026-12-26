@@ -17,6 +17,7 @@
 
 import { Store } from "../state/Store";
 import pathUtil from "../../Fs/path";
+import { ACTIVE_FOLDER_EVENT, getActiveFolder } from "./activeFolder";
 
 export type RepoState =
   | { status: "loading" }
@@ -70,6 +71,7 @@ export class RepoWatcher {
     void this.refresh();
 
     this.wireEditorManagerEvents();
+    window.addEventListener?.(ACTIVE_FOLDER_EVENT, this.onFolderChange);
   }
 
   /**
@@ -136,12 +138,8 @@ private async refresh(): Promise<void> {
     return;
   }
 
-  if (addedFolder.length > 1) {
-    this.setIfChanged({ status: "multiple-folders" });
-    return;
-  }
-
-  const folderUrl = addedFolder[0].url;
+  // Com várias pastas abertas, vale a escolhida na tile Repositories.
+  const folderUrl = getActiveFolder()?.url ?? "";
 
   // 🔧 VALIDAÇÃO DO CAMINHO
   // Verifica se o caminho é válido e acessível
@@ -295,6 +293,7 @@ private async checkGitEntry(
 
   destroy(): void {
     this.destroyed = true;
+    window.removeEventListener?.(ACTIVE_FOLDER_EVENT, this.onFolderChange);
     if (!this.editorManagerWired) return; // nunca conseguiu wire; nada a desfazer
     // 🔧 try/catch porque editorManager.off() pode lançar se o global
     // foi desmontado antes (app fechando). Mesmo raciocínio do

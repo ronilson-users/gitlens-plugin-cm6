@@ -11,6 +11,10 @@ export type PushStatus =
 let current: PushStatus = { state: "idle" };
 let listener: ((status: PushStatus) => void) | null = null;
 
+export function isPushing(): boolean {
+  return current.state === "sending";
+}
+
 export function setPushStatus(status: PushStatus): void {
   current = status;
   listener?.(status);
