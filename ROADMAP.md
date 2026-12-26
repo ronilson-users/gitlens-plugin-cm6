@@ -1,6 +1,6 @@
 # Roadmap
 
-Itens marcados já existem. Itens sem marca faltam ou ainda não foram conferidos.
+Itens marcados já existem no código. Itens sem marca faltam ou ainda não foram conferidos.
 
 ## Commit Graph
 
@@ -12,19 +12,27 @@ Itens marcados já existem. Itens sem marca faltam ou ainda não foram conferido
 - [x] Checkout de commit
 - [x] Merge, cherry-pick e rebase
 
+## Painel lateral
+
+- [x] Criar e trocar de branch
+- [x] Stage, unstage e discard
+- [x] Commit, Amend, Push e Sync
+- [x] Fetch, pull e push em Remote
+- [x] Stash, tags e comparação entre referências
+
 ## Próximos passos
 
-### 1. Branches e sincronização pelo grafo
-- [ ] Criar branch a partir de um commit
-- [ ] Trocar de branch
-- [ ] Apagar branch
-- [ ] Push, pull e publish
+### 1. Branches e sincronização
+- [ ] Criar branch a partir de um commit, pelo grafo
+- [ ] Trocar de branch pelo grafo (conferir)
+- [ ] Apagar branch (falta o botão na tela)
+- [ ] Push, pull e publish pelo grafo
 
 ### 2. Mudanças em andamento (WIP)
 - [ ] Linha de WIP no topo do grafo
-- [ ] Stage, unstage, discard e stash
+- [ ] Stage, unstage, discard e stash pelo grafo
 - [ ] Linhas adicionadas e removidas
-- [ ] Comparar branches e commits
+- [ ] Comparar branches e commits pelo grafo
 
 ### 3. Conflitos
 - [ ] Resolução manual de merge, cherry-pick e rebase
@@ -33,10 +41,13 @@ Itens marcados já existem. Itens sem marca faltam ou ainda não foram conferido
 ### 4. Busca e visualização
 - [ ] Filtros por data, arquivo e conteúdo
 - [ ] Focus/Solo de branch
-- [ ] Tags e ahead/behind (conferir)
+- [ ] Tags e ahead/behind no grafo (conferir)
 - [ ] Histórico de linhas (conferir)
 
-### 5. Integrações e IA
+### 5. Textos da interface
+- [ ] Traduzir para inglês os textos em português, à medida que cada código for alterado
+
+### 6. Integrações e IA
 - [ ] Pull Requests no grafo
 - [ ] Worktrees no grafo
 - [ ] Composer de commits, review e explicações
