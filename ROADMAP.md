@@ -23,13 +23,13 @@ Itens marcados já existem no código. Itens sem marca faltam ou ainda não fora
 ## Próximos passos
 
 ### 1. Branches e sincronização
-- [ ] Criar branch a partir de um commit, pelo grafo
-- [ ] Trocar de branch pelo grafo (conferir)
-- [ ] Apagar branch (falta o botão na tela)
-- [ ] Push, pull e publish pelo grafo
+- [x] Criar branch a partir de um commit, pelo grafo
+- [x] Trocar de branch pelo grafo
+- [x] Apagar branch (no painel Branch)
+- [x] Push, pull e publish pelo grafo
 
 ### 2. Mudanças em andamento (WIP)
-- [ ] Linha de WIP no topo do grafo
+- [x] Linha de WIP no topo do grafo
 - [ ] Stage, unstage, discard e stash pelo grafo
 - [ ] Linhas adicionadas e removidas
 - [ ] Comparar branches e commits pelo grafo
