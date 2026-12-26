@@ -645,6 +645,20 @@ export class GitRepo {
   }
 
   /**
+   * Substitui o último commit (`git commit --amend`). Sem mensagem,
+   * mantém a anterior; o autor original é preservado.
+   */
+  async amend(message: string, committer: GitAuthor): Promise<string> {
+    return git.commit({
+      fs: this.fs,
+      dir: this.dir,
+      message: message || undefined,
+      committer,
+      amend: true,
+    });
+  }
+
+  /**
    * Histórico de commits. Todas as opções são filtros:
    * - `filepath`: só commits que tocaram esse arquivo
    * - `depth`: limita a N commits (mais recentes primeiro)

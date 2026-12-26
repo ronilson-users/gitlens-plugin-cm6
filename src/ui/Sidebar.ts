@@ -468,6 +468,7 @@ private renderNotARepo(dir: string): HTMLElement {
       repo,
       changesHandle.stagedStore,
       authorHandle.isConfigured,
+      () => this.reloadSync?.(),
     );
     this.cleanups.push(commitHandle.unsubscribe);
 

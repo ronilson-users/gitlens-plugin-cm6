@@ -1,7 +1,7 @@
 @use "../abstracts/mixins" as *;
 
 /* ============================================================
-   COMMIT — form de mensagem + botão
+   COMMIT — mensagem + botão dividido + menu de ações
    ============================================================ */
 .gl-commit-form {
   display: flex;
@@ -19,6 +19,56 @@
   min-height: 72px;
 }
 
-.gl-commit-form .gl-btn {
-  @include submit-button;
+.gl-commit-split {
+  display: flex;
+  width: 100%;
+}
+
+.gl-commit-split__main {
+  flex: 1;
+  min-width: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.gl-commit-split .gl-commit-split__more {
+  width: 40px;
+  flex: none;
+  padding: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left-color: rgba(255, 255, 255, 0.35);
+}
+
+.gl-commit-menu {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+  margin-top: -6px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: var(--tile-radius);
+  box-shadow: var(--shadow-sm);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.gl-commit-menu__item {
+  min-height: var(--touch-target);
+  padding: 8px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--font-size-base);
+  text-align: left;
+
+  &:active:not(:disabled) {
+    background: var(--bg-active);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+  }
 }
