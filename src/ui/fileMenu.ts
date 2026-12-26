@@ -6,6 +6,8 @@
 export interface FileMenuItem {
   label: string;
   run: () => void;
+  /** SVG de ui/icons.ts, desenhado antes do texto. */
+  icon?: string;
 }
 
 const WIDTH = 220;
@@ -41,4 +43,20 @@ export function openFileMenu(anchor: HTMLElement, items: FileMenuItem[]): void {
 
   current = menu;
   menu.show();
+  addIcons(menu as unknown as Partial<HTMLElement>, items);
+}
+
+// O contextmenu do Acode só conhece a fonte de ícones dele; os SVGs do
+// plugin entram direto em cada linha do menu já montado.
+function addIcons(menu: Partial<HTMLElement>, items: FileMenuItem[]): void {
+  menu.querySelectorAll?.("li").forEach((row, i) => {
+    const svg = items[i]?.icon;
+    if (!svg) return;
+    const icon = document.createElement("span");
+    icon.style.cssText = "display:inline-flex;width:18px;height:18px;margin-right:12px;flex-shrink:0;";
+    icon.innerHTML = svg;
+    row.style.display = "flex";
+    row.style.alignItems = "center";
+    row.prepend(icon);
+  });
 }

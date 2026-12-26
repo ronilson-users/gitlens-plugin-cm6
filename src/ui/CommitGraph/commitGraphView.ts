@@ -9,6 +9,8 @@ import { groupContributors } from "../../core/git/contributors";
 import { createAvatar } from "../avatar";
 import { copyToClipboard } from "../commitItem";
 import { askConfirm } from "../confirmDialog";
+import { openFileMenu, type FileMenuItem } from "../fileMenu";
+import { ICON_COMMIT_NODE, ICON_COPY, ICON_MERGE, ICON_REFRESH, ICON_REMOTE } from "../icons";
 import { notifyError, notifyInfo, notifyWarning } from "../notify";
 import { commitUrl } from "./commitLink";
 import { collapseContext, diffLines } from "./diff";
@@ -283,21 +285,27 @@ async function copy(text: string, label: string): Promise<void> {
   else notifyWarning(`Could not copy ${label.toLowerCase()}.`);
 }
 
-/** Botões "Copy hash" e, se o host do remote for conhecido, "Copy link". */
-function renderCopyActions(repo: GraphSource, oid: string): HTMLElement {
-  const bar = el("div", "display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;");
-  const add = (label: string, what: string, text: string) => {
-    const button = actionButton(label);
-    button.addEventListener("click", () => void copy(text, what));
-    bar.appendChild(button);
-  };
-  add("Copy hash", "Hash", oid);
-  void settle(() => repo.listRemotes?.(), []).then((remotes) => {
-    const remote = remotes.find((r) => r.remote === "origin") ?? remotes[0];
-    const url = remote && commitUrl(remote.url, oid);
-    if (url) add("Copy link", "Link", url);
-  });
-  return bar;
+/** Menu ⋮ do commit; "Copy link" só entra se o host do remote for conhecido. */
+async function openCommitMenu(
+  anchor: HTMLButtonElement,
+  repo: GraphSource,
+  oid: string,
+  merge: Checkout | null,
+  cherryPick: Checkout | null,
+  rebase: Checkout | null,
+): Promise<void> {
+  const remotes = await settle(() => repo.listRemotes?.(), []);
+  const remote = remotes.find((r) => r.remote === "origin") ?? remotes[0];
+  const url = remote && commitUrl(remote.url, oid);
+
+  const items: FileMenuItem[] = [];
+  const add = (label: string, icon: string, run: () => void) => items.push({ label, icon, run });
+  if (merge) add("Merge", ICON_MERGE, () => void merge(anchor));
+  if (cherryPick) add("Cherry-pick", ICON_COMMIT_NODE, () => void cherryPick(anchor));
+  if (rebase) add("Rebase", ICON_REFRESH, () => void rebase(anchor));
+  add("Copy hash", ICON_COPY, () => void copy(oid, "Hash"));
+  if (url) add("Copy link", ICON_REMOTE, () => void copy(url, "Link"));
+  openFileMenu(anchor, items);
 }
 
 /** Painel aberto abaixo do commit, mantendo as linhas do graph à esquerda. */
@@ -335,28 +343,19 @@ function renderDetails(
     createAvatar(commit.author.name, commit.author.email, AVATAR_DETAILS),
     el("span", "", `${commit.author.name} <${commit.author.email}>`),
   );
-  const actions = renderCopyActions(repo, commit.oid);
+  const actions = el("div", "display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;");
   if (checkout) {
-    // order: fica depois de "Copy link", que chega mais tarde.
-    const button = actionButton("Checkout", "order:1;");
+    const button = actionButton("Checkout");
     button.addEventListener("click", () => void checkout(button));
     actions.appendChild(button);
   }
-  if (merge) {
-    const button = actionButton("Merge", "order:2;");
-    button.addEventListener("click", () => void merge(button));
-    actions.appendChild(button);
-  }
-  if (cherryPick) {
-    const button = actionButton("Cherry-pick", "order:3;");
-    button.addEventListener("click", () => void cherryPick(button));
-    actions.appendChild(button);
-  }
-  if (rebase) {
-    const button = actionButton("Rebase", "order:4;");
-    button.addEventListener("click", () => void rebase(button));
-    actions.appendChild(button);
-  }
+  const more = actionButton("⋮");
+  more.setAttribute("aria-label", "More commit actions");
+  more.addEventListener("click", (event) => {
+    event.stopPropagation();
+    void openCommitMenu(more, repo, commit.oid, merge, cherryPick, rebase);
+  });
+  actions.appendChild(more);
   box.append(
     author,
     el("div", "opacity:0.6;", date),
@@ -436,6 +435,7 @@ export function createCommitGraphView(container: HTMLElement) {
         return async (button) => {
           button.disabled = true;
           try {
+            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
             if (await repo.hasUncommittedChanges!()) {
               notifyWarning("Commit or stash your changes before checkout.");
               return;
