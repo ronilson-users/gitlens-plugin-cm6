@@ -17,7 +17,7 @@ import { layoutGraph, sortCommits, type GraphRow } from "./graphLayout";
 
 export type GraphSource = Pick<GitRepo, "listBranches" | "log" | "changedFiles" | "fileVersions"> &
   Partial<Pick<GitRepo, "currentBranch" | "listTagTargets" | "upstream" | "syncState" | "listRemotes" |
-    "hasUncommittedChanges" | "checkoutBranch" | "getAuthor" | "mergeInto">>;
+    "hasUncommittedChanges" | "checkoutBranch" | "getAuthor" | "mergeInto" | "cherryPickCommit">>;
 
 /** Faz o checkout do commit; o botão fica desativado enquanto roda. */
 type Checkout = (button: HTMLButtonElement) => Promise<void>;
@@ -308,6 +308,7 @@ function renderDetails(
   titleTruncated: boolean,
   checkout: Checkout | null,
   merge: Checkout | null,
+  cherryPick: Checkout | null,
 ): HTMLElement {
   const { commit } = row;
   const panel = el("div", "display:flex;gap:6px;padding:0 8px;");
@@ -343,6 +344,11 @@ function renderDetails(
   if (merge) {
     const button = actionButton("Merge", "order:2;");
     button.addEventListener("click", () => void merge(button));
+    actions.appendChild(button);
+  }
+  if (cherryPick) {
+    const button = actionButton("Cherry-pick", "order:3;");
+    button.addEventListener("click", () => void cherryPick(button));
     actions.appendChild(button);
   }
   box.append(
@@ -485,6 +491,40 @@ export function createCommitGraphView(container: HTMLElement) {
         };
       }
 
+      const cherryPickOf = (commit: CommitInfo): Checkout | null => {
+        if (!repo.cherryPickCommit || !repo.getAuthor || !repo.hasUncommittedChanges) return null;
+        // Commits de merge têm 2+ pais e não são suportados.
+        if (current === null || commit.oid === headOid || commit.parent?.length !== 1) return null;
+        const label = commit.oid.slice(0, 7);
+        return async (button) => {
+          button.disabled = true;
+          try {
+            if (await repo.hasUncommittedChanges!()) {
+              notifyWarning("Commit or stash your changes before cherry-pick.");
+              return;
+            }
+            const author = await repo.getAuthor!();
+            if (!author) {
+              notifyWarning("Configure the author before cherry-pick.");
+              return;
+            }
+            if (!(await askConfirm("Cherry-pick", `Apply ${label} onto ${current}?`))) return;
+            if (!(await repo.cherryPickCommit!(commit.oid, author))) {
+              notifyInfo("This commit is already in the current branch.");
+              return;
+            }
+            notifyInfo(`Applied ${label} onto ${current}.`);
+            await load(repo, depth);
+          } catch (err) {
+            console.error("[CommitGraph] cherry-pick failed:", err);
+            const conflict = (err as { code?: string }).code === "MergeConflictError";
+            notifyError(conflict ? "Cherry-pick has conflicts. Nothing was changed." : "Cherry-pick failed.");
+          } finally {
+            button.disabled = false;
+          }
+        };
+      };
+
       const renderItem = (row: GraphRow<CommitInfo>, width: number): HTMLElement => {
         const item = el("div", "");
         const oid = row.commit.oid;
@@ -505,7 +545,7 @@ export function createCommitGraphView(container: HTMLElement) {
             // O último span do título é a mensagem (antes vêm as branches).
             const title = line.lastElementChild?.firstElementChild?.lastElementChild;
             const truncated = !!title && title.scrollWidth > title.clientWidth;
-            details = renderDetails(row, width, repo, truncated, checkoutOf(oid), mergeOf(oid));
+            details = renderDetails(row, width, repo, truncated, checkoutOf(oid), mergeOf(oid), cherryPickOf(row.commit));
             item.appendChild(details);
           }
         });

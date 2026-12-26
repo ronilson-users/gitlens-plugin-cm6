@@ -409,6 +409,33 @@ export class GitRepo {
   }
 
   /**
+   * Aplica o commit `oid` sobre a branch atual. Devolve false se ele já faz
+   * parte dela. Quem chama garante que não há mudanças pendentes. Com
+   * conflito, lança MergeConflictError e nada é alterado.
+   */
+  async cherryPickCommit(oid: string, committer: GitAuthor): Promise<boolean> {
+    const branch = await this.currentBranch();
+    if (branch === null) throw new Error("HEAD solto: troque para uma branch.");
+
+    const head = await git.resolveRef({ fs: this.fs, dir: this.dir, ref: "HEAD" });
+    const contained =
+      head === oid ||
+      (await git.isDescendent({ fs: this.fs, dir: this.dir, oid: head, ancestor: oid, depth: -1 }));
+    if (contained) return false;
+
+    const created = await git.cherryPick({
+      fs: this.fs,
+      dir: this.dir,
+      oid,
+      committer,
+      // A ref só anda no fastForward, depois de os arquivos serem gravados.
+      noUpdateBranch: true,
+    });
+    await this.fastForward(created);
+    return true;
+  }
+
+  /**
    * Avança a branch atual até `target`, que deve descender do HEAD (quem
    * chama confere). Grava só os arquivos que diferem; a ref muda por último,
    * então uma falha no checkout não move a branch.
