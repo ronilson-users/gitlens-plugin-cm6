@@ -81,6 +81,7 @@ interface NativeSettingItem {
 }
 
 const TOKEN_KEYS = new Set<TokenKey>(["githubToken", "gitlabToken"]);
+const TOKEN_MASK = "•".repeat(8);
 
 function isTokenKey(key: string): key is TokenKey {
   return TOKEN_KEYS.has(key as TokenKey);
@@ -396,14 +397,14 @@ class GitlensPlugin {
       }
 
       if (field.type === "password") {
-        const hasValue = !!config[field.key];
         return {
           key: field.key,
           text: field.label,
           prompt: field.label,
           promptType: "password",
-          value: "",
-          valueText: () => (hasValue ? "•".repeat(8) : "Não definido"),
+          // O token nunca vai para a tela: a máscara só indica que há um salvo.
+          value: config[field.key] ? TOKEN_MASK : "",
+          valueText: (v: unknown) => (v ? TOKEN_MASK : "Não definido"),
         };
       }
 
@@ -420,13 +421,19 @@ class GitlensPlugin {
       list,
       cb: (key: string, value: unknown) => {
         if (isTokenKey(key)) {
-          void saveToken(key, String(value ?? "")).then((ok) => {
+          const raw = String(value ?? "");
+          // Confirmou sem trocar (ou só mexeu na máscara): mantém o salvo.
+          const token = raw.replace(/•/g, "").trim();
+          if (raw && !token) return;
+          void saveToken(key, token).then((ok) => {
             if (!ok)
               window.toast?.(
                 "Não foi possível salvar o token com segurança.",
                 3000,
               );
           });
+          // Só o saveToken grava: o token puro não pode ir para o settings.
+          return;
         }
 
         const field = FIELDS.find((f) => f.key === key);
