@@ -790,10 +790,13 @@ export class GitRepo {
     filepath?: string;
     depth?: number;
     ref?: string;
+    /** Reaproveita o packfile entre chamadas (essencial em repo grande). */
+    cache?: object;
   }): Promise<CommitInfo[]> {
     const commits = await git.log({
       fs: this.fs,
       dir: this.dir,
+      cache: options?.cache,
       filepath: options?.filepath,
       depth: options?.depth,
       ref: options?.ref,
@@ -1037,17 +1040,20 @@ export class GitRepo {
    * tag; aqui elas são "descascadas" até o commit, que é o que o commit
    * graph precisa para posicionar o rótulo.
    */
-  async listTagTargets(): Promise<TagInfo[]> {
+  async listTagTargets(cache?: object): Promise<TagInfo[]> {
     const tags = await this.listTags();
-    return Promise.all(
-      tags.map(async (tag) => ({ name: tag.name, oid: await this.peelTag(tag.oid) })),
-    );
+    // Uma de cada vez: em paralelo, cada leitura recarregaria o packfile.
+    const targets: TagInfo[] = [];
+    for (const tag of tags) {
+      targets.push({ name: tag.name, oid: await this.peelTag(tag.oid, cache) });
+    }
+    return targets;
   }
 
-  private async peelTag(oid: string): Promise<string> {
+  private async peelTag(oid: string, cache?: object): Promise<string> {
     try {
-      const { tag } = await git.readTag({ fs: this.fs, dir: this.dir, oid });
-      return this.peelTag(tag.object);
+      const { tag } = await git.readTag({ fs: this.fs, dir: this.dir, oid, cache });
+      return this.peelTag(tag.object, cache);
     } catch {
       return oid; // já é um commit (tag leve)
     }
@@ -1246,6 +1252,17 @@ export class GitRepo {
    * Deleta uma branch local (apenas se não for a branch atual — o
    * isomorphic-git rejeita deletar a HEAD, o que é o comportamento certo).
    */
+  /** true se os commits da branch já estão no HEAD (apagar não perde nada). */
+  async isMergedIntoHead(branchName: string): Promise<boolean> {
+    const base = { fs: this.fs, dir: this.dir };
+    const tip = await git.resolveRef({ ...base, ref: `refs/heads/${branchName}` });
+    const head = await git.resolveRef({ ...base, ref: "HEAD" });
+    return (
+      head === tip ||
+      (await git.isDescendent({ ...base, oid: head, ancestor: tip, depth: -1 }))
+    );
+  }
+
   async deleteBranch(branchName: string): Promise<void> {
     await git.deleteBranch({ fs: this.fs, dir: this.dir, ref: branchName });
   }

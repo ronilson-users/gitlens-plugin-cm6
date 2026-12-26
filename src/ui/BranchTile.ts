@@ -4,7 +4,10 @@ import { GitRepo } from "../core/git/gitRepo";
 import { HeadWatcher } from "../core/watchers/HeadWatcher";
 import { Tile } from "./Tile";
 import { createLoading } from "./Loading";
-import { notifyGitError } from "./notify";
+import { notifyGitError, notifySuccess, notifyWarning } from "./notify";
+import { listWorktrees, type WorktreeFs } from "../core/git/worktrees";
+import { openFileMenu } from "./fileMenu";
+import { askConfirm } from "./confirmDialog";
 
 // Rede de segurança: checkoutBranch() delega pro isomorphic-git, que por sua
 // vez delega pro window.fs (bridge SAF via IPC nativa do Acode, uma chamada
@@ -27,7 +30,7 @@ function withTimeout<T>(
         () =>
           reject(
             new Error(
-              `Tempo esgotado ao ${label} (${(ms / 1000).toFixed(0)}s). A operação pode ter ficado presa numa chamada de arquivo — tente novamente.`,
+              `Timed out: ${label} (${(ms / 1000).toFixed(0)}s). The operation may be stuck in a file call, try again.`,
             ),
           ),
         ms,
@@ -307,7 +310,7 @@ function renderCreateForm(
       // fallbackMessage só entra se o .code não for um dos conhecidos em
       // gitErrors.ts — AlreadyExistsError (nome duplicado) já tem mensagem
       // traduzida própria e continua aparecendo normalmente.
-      notifyGitError(err, `Não foi possível criar a branch "${name}"`);
+      notifyGitError(err, `Could not create branch "${name}"`);
     } finally {
       checkoutState.busy = false;
     }
@@ -371,12 +374,77 @@ function renderList(
           activate();
         }
       });
+
+      const more = document.createElement("button");
+      more.type = "button";
+      more.className = "gl-branch-item__more";
+      more.textContent = "⋮";
+      more.setAttribute("aria-label", `Actions for branch ${name}`);
+      more.addEventListener("keydown", (e) => e.stopPropagation());
+      more.addEventListener("click", (e) => {
+        e.stopPropagation(); // o toque no item faz checkout
+        openFileMenu(more, [
+          {
+            label: "Delete branch",
+            run: () =>
+              void removeBranch(tile, repo, name, headWatcher, checkoutState, getToken),
+          },
+        ]);
+      });
+      item.appendChild(more);
     }
 
     list.appendChild(item);
   }
 
   return list;
+}
+
+async function removeBranch(
+  tile: Tile,
+  repo: GitRepo,
+  name: string,
+  headWatcher: HeadWatcher | null | undefined,
+  checkoutState: CheckoutState,
+  getToken: () => number,
+): Promise<void> {
+  if (checkoutState.busy) return;
+  checkoutState.busy = true;
+  try {
+    // Como o Git: branch em uso por um worktree não pode ser apagada.
+    // Se a leitura falhar, cai no catch e nada é apagado.
+    const others = (
+      await listWorktrees(window.fs.promises as unknown as WorktreeFs, repo.dir)
+    ).filter((w) => !w.isMain);
+    const inUse = others.find((w) => !w.broken && !w.detached && w.ref === name);
+    if (inUse) {
+      notifyWarning(
+        `Branch ${name} is checked out in worktree ${inUse.name}. Remove the worktree first.`,
+      );
+      return;
+    }
+    const broken = others.find((w) => w.broken);
+    if (broken) {
+      notifyWarning(
+        `Could not read worktree ${broken.name}. Run "git worktree prune" and try again.`,
+      );
+      return;
+    }
+
+    // Se não der para conferir, trata como não mesclada.
+    const merged = await repo.isMergedIntoHead(name).catch(() => false);
+    const question = merged
+      ? `Delete branch ${name}?`
+      : `Branch ${name} has commits that are not in the current branch. They may be lost. Delete anyway?`;
+    if (!(await askConfirm("Delete branch", question))) return;
+    await repo.deleteBranch(name);
+    notifySuccess(`Branch ${name} deleted.`);
+    await loadAndRender(tile, repo, headWatcher, checkoutState, getToken);
+  } catch (err) {
+    notifyGitError(err, `Could not delete branch "${name}"`);
+  } finally {
+    checkoutState.busy = false;
+  }
 }
 
 async function checkout(
@@ -399,7 +467,7 @@ async function checkout(
   list.classList.add("gl-branch-list--busy");
   const labelEl = item.querySelector<HTMLSpanElement>(".gl-branch-item__label");
   const previousLabel = labelEl?.textContent ?? branchName;
-  if (labelEl) labelEl.textContent = `Trocando para ${branchName}...`;
+  if (labelEl) labelEl.textContent = `Switching to ${branchName}...`;
 
   // Depois que desistimos da operação (timeout ou qualquer erro), a Promise
   // REAL do git.checkout() pode continuar rodando em background — não temos

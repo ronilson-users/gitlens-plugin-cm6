@@ -61,6 +61,16 @@
   gap: 2px;
 }
 
+.gl-branch-item__more {
+  flex: none;
+  margin-left: auto;
+  min-width: var(--touch-target);
+  align-self: stretch;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+}
+
 .gl-branch-list--busy {
   opacity: 0.6;
   pointer-events: none;
