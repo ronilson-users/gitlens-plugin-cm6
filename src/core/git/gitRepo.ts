@@ -551,18 +551,21 @@ export class GitRepo {
   }
 
   /**
-   * Cria uma branch a partir do HEAD atual. Se `checkout` for true, já
-   * muda pra ela em seguida. Falha se a branch já existir (o caller deve
-   * tratar AlreadyExistsError).
+   * Cria uma branch a partir de `startOid` (ou do HEAD atual). Se `checkout`
+   * for true, o HEAD passa a apontar pra ela, sem atualizar os arquivos: com
+   * `startOid`, use checkout=false e depois checkoutBranch(). Falha se a
+   * branch já existir (o caller deve tratar AlreadyExistsError).
    */
   async createBranch(
     branchName: string,
     checkout: boolean = true,
+    startOid?: string,
   ): Promise<void> {
     await git.branch({
       fs: this.fs,
       dir: this.dir,
       ref: branchName,
+      object: startOid,
       checkout,
     });
   }

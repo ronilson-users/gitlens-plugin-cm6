@@ -10,7 +10,7 @@ import { createAvatar } from "../avatar";
 import { copyToClipboard } from "../commitItem";
 import { askConfirm } from "../confirmDialog";
 import { openFileMenu, type FileMenuItem } from "../fileMenu";
-import { ICON_COMMIT_NODE, ICON_COPY, ICON_MERGE, ICON_REFRESH, ICON_REMOTE } from "../icons";
+import { ICON_BRANCH, ICON_COMMIT_NODE, ICON_COPY, ICON_MERGE, ICON_REFRESH, ICON_REMOTE } from "../icons";
 import { notifyError, notifyInfo, notifyWarning } from "../notify";
 import { commitUrl } from "./commitLink";
 import { collapseContext, diffLines } from "./diff";
@@ -19,7 +19,7 @@ import { layoutGraph, sortCommits, type GraphRow } from "./graphLayout";
 
 export type GraphSource = Pick<GitRepo, "listBranches" | "log" | "changedFiles" | "fileVersions"> &
   Partial<Pick<GitRepo, "currentBranch" | "listTagTargets" | "upstream" | "syncState" | "listRemotes" |
-    "hasUncommittedChanges" | "checkoutBranch" | "getAuthor" | "mergeInto" | "cherryPickCommit" | "rebaseOnto">>;
+    "hasUncommittedChanges" | "checkoutBranch" | "getAuthor" | "mergeInto" | "cherryPickCommit" | "rebaseOnto" | "createBranch">>;
 
 /** Faz o checkout do commit; o botão fica desativado enquanto roda. */
 type Checkout = (button: HTMLButtonElement) => Promise<void>;
@@ -293,6 +293,7 @@ async function openCommitMenu(
   merge: Checkout | null,
   cherryPick: Checkout | null,
   rebase: Checkout | null,
+  newBranch: Checkout | null,
 ): Promise<void> {
   const remotes = await settle(() => repo.listRemotes?.(), []);
   const remote = remotes.find((r) => r.remote === "origin") ?? remotes[0];
@@ -300,6 +301,7 @@ async function openCommitMenu(
 
   const items: FileMenuItem[] = [];
   const add = (label: string, icon: string, run: () => void) => items.push({ label, icon, run });
+  if (newBranch) add("New branch", ICON_BRANCH, () => void newBranch(anchor));
   if (merge) add("Merge", ICON_MERGE, () => void merge(anchor));
   if (cherryPick) add("Cherry-pick", ICON_COMMIT_NODE, () => void cherryPick(anchor));
   if (rebase) add("Rebase", ICON_REFRESH, () => void rebase(anchor));
@@ -318,6 +320,7 @@ function renderDetails(
   merge: Checkout | null,
   cherryPick: Checkout | null,
   rebase: Checkout | null,
+  newBranch: Checkout | null,
 ): HTMLElement {
   const { commit } = row;
   const panel = el("div", "display:flex;gap:6px;padding:0 8px;");
@@ -353,7 +356,7 @@ function renderDetails(
   more.setAttribute("aria-label", "More commit actions");
   more.addEventListener("click", (event) => {
     event.stopPropagation();
-    void openCommitMenu(more, repo, commit.oid, merge, cherryPick, rebase);
+    void openCommitMenu(more, repo, commit.oid, merge, cherryPick, rebase, newBranch);
   });
   actions.appendChild(more);
   box.append(
@@ -531,6 +534,44 @@ export function createCommitGraphView(container: HTMLElement) {
         };
       };
 
+      const newBranchOf = (oid: string): Checkout | null => {
+        if (!repo.createBranch || !repo.checkoutBranch || !repo.hasUncommittedChanges) return null;
+        return async (button) => {
+          button.disabled = true;
+          let created = "";
+          try {
+            const ask = acode.require("prompt") as unknown as (
+              message: string,
+              value: string,
+              type: string,
+            ) => Promise<string | null>;
+            const name = (await ask(`New branch from ${oid.slice(0, 7)}`, "", "text"))?.trim();
+            if (!name) return;
+            // Cria sem checkout: o git.branch só moveria o HEAD, sem atualizar os arquivos.
+            await repo.createBranch!(name, false, oid);
+            created = name;
+            if (await repo.hasUncommittedChanges!()) {
+              notifyWarning(`Branch ${name} created. Commit or stash your changes to switch to it.`);
+            } else {
+              await repo.checkoutBranch!(name);
+              notifyInfo(`Created and switched to ${name}.`);
+            }
+            await load(repo, depth);
+          } catch (err) {
+            console.error("[CommitGraph] new branch failed:", err);
+            const code = (err as { code?: string }).code;
+            if (created) {
+              notifyError(`Branch ${created} created, but checkout failed.`);
+              await load(repo, depth);
+            } else if (code === "AlreadyExistsError") notifyError("A branch with this name already exists.");
+            else if (code === "InvalidRefNameError") notifyError("Invalid branch name.");
+            else notifyError("Could not create the branch.");
+          } finally {
+            button.disabled = false;
+          }
+        };
+      };
+
       const rebaseOf = (oid: string): Checkout | null => {
         if (!repo.rebaseOnto || !repo.getAuthor || !repo.hasUncommittedChanges) return null;
         if (current === null || oid === headOid) return null;
@@ -587,7 +628,7 @@ export function createCommitGraphView(container: HTMLElement) {
             // O último span do título é a mensagem (antes vêm as branches).
             const title = line.lastElementChild?.firstElementChild?.lastElementChild;
             const truncated = !!title && title.scrollWidth > title.clientWidth;
-            details = renderDetails(row, width, repo, truncated, checkoutOf(oid), mergeOf(oid), cherryPickOf(row.commit), rebaseOf(oid));
+            details = renderDetails(row, width, repo, truncated, checkoutOf(oid), mergeOf(oid), cherryPickOf(row.commit), rebaseOf(oid), newBranchOf(oid));
             item.appendChild(details);
           }
         });
