@@ -6,6 +6,7 @@
 import * as git from "isomorphic-git";
 import { describeNetworkError, exclusive, networkTarget } from "./fetchBranch";
 import type { GitRepo } from "./gitRepo";
+import { setPushStatus } from "./pushStatus";
 
 /**
  * false = nada foi enviado porque o usuário cancelou.
@@ -36,11 +37,26 @@ export async function pushBranch(
 
     const merge = await git.getConfig({ ...base, path: `branch.${branch}.merge` });
     const remoteRef = merge ?? `refs/heads/${branch}`;
+    setPushStatus({ state: "sending" });
     try {
-      await git.push({ ...base, ...network, remote, ref: branch, remoteRef });
+      await git.push({
+        ...base,
+        ...network,
+        remote,
+        ref: branch,
+        remoteRef,
+        onProgress: ({ loaded, total }) =>
+          setPushStatus({
+            state: "sending",
+            percent: total ? Math.round((loaded / total) * 100) : undefined,
+          }),
+      });
     } catch (err) {
-      throw describeNetworkError(err, "Push failed.");
+      const failure = describeNetworkError(err, "Push failed.");
+      setPushStatus({ state: "error", message: failure.message });
+      throw failure;
     }
+    setPushStatus({ state: "done" });
 
     // Primeira publicação: grava o upstream, como o `push -u`.
     if (!configured || !merge) {

@@ -6,6 +6,8 @@
 
 import type { SyncState } from "../core/git/syncState";
 import { ICON_BRANCH } from "./icons";
+import { notifyError } from "./notify";
+import { setPushStatus, watchPushStatus, type PushStatus } from "../core/git/pushStatus";
 
 export type StatusVariant = "info" | "warning" | "error" | "success" | "accent";
 
@@ -67,6 +69,53 @@ export function mountStatusBar(): StatusBarHandle {
   const text = document.createElement("span");
   text.className = "gl-statusbar__text";
   bar.appendChild(text);
+
+  // Andamento do push: ocupa o lugar do texto enquanto houver o que mostrar.
+  const push = document.createElement("span");
+  push.className = "gl-statusbar__text";
+  push.style.display = "none";
+  bar.appendChild(push);
+
+  let failure: string | null = null;
+  let hideTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function showPush(status: PushStatus): void {
+    clearTimeout(hideTimer);
+    failure = status.state === "error" ? status.message : null;
+    const idle = status.state === "idle";
+    text.style.display = idle ? "" : "none";
+    push.style.display = idle ? "none" : "";
+    bar.style.background = status.state === "error" ? "#c62828" : "";
+    push.style.color = "#fff";
+    push.replaceChildren();
+    if (status.state === "sending") {
+      const arrow = item("↑");
+      arrow.style.display = "inline-block";
+      arrow.animate?.(
+        [
+          { transform: "translateY(4px)", opacity: 0.3 },
+          { transform: "translateY(-4px)", opacity: 1 },
+        ],
+        { duration: 700, iterations: Infinity },
+      );
+      const percent = status.percent === undefined ? "" : ` ${status.percent}%`;
+      push.append(arrow, item(`Enviando…${percent}`));
+    } else if (status.state === "done") {
+      push.append(item("✓ Enviado"));
+      hideTimer = setTimeout(() => setPushStatus({ state: "idle" }), 3000);
+    } else if (status.state === "error") {
+      push.append(item("✕ Falha no push — toque para ver"));
+    }
+  }
+
+  // Registrado antes do onclick do Sidebar: o toque no erro não abre Changes.
+  bar.addEventListener("click", (event) => {
+    if (failure === null) return;
+    event.stopImmediatePropagation();
+    notifyError(failure);
+    setPushStatus({ state: "idle" });
+  });
+  watchPushStatus(showPush);
 
   let sync: SyncState | null = null;
   let dirty = false;
