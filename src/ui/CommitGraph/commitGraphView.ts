@@ -23,7 +23,8 @@ import { layoutGraph, sortCommits, type GraphRow } from "./graphLayout";
 
 export type GraphSource = Pick<GitRepo, "listBranches" | "log" | "changedFiles" | "fileVersions"> &
   Partial<Pick<GitRepo, "currentBranch" | "listTagTargets" | "upstream" | "syncState" | "listRemotes" |
-    "hasUncommittedChanges" | "checkoutBranch" | "getAuthor" | "mergeInto" | "cherryPickCommit" | "rebaseOnto" | "createBranch" | "status">>;
+    "hasUncommittedChanges" | "checkoutBranch" | "getAuthor" | "mergeInto" | "cherryPickCommit" | "rebaseOnto" | "createBranch" | "status" |
+    "add" | "remove" | "unstage" | "discardChanges" | "stashPush">>;
 
 /** Faz o checkout do commit; o botão fica desativado enquanto roda. */
 type Checkout = ((button: HTMLButtonElement) => Promise<void>) & { label?: string };
@@ -106,10 +107,30 @@ async function settle<T>(run: () => Promise<T> | undefined, fallback: T): Promis
 
 /** Resumo do topo; "" quando não há o que dizer (HEAD solto, sem commits). */
 /** Linha de WIP: só aparece quando há mudanças; o toque lista os arquivos. */
-async function showWip(repo: GraphSource, box: HTMLElement): Promise<void> {
+async function showWip(repo: GraphSource, box: HTMLElement, open = false): Promise<void> {
   const rows = await settle(() => repo.status?.(), []);
   const files = rows.filter((r) => !r.isIgnored && (r.staged || r.unstaged));
-  if (!files.length) return;
+  if (!files.length) {
+    box.replaceChildren();
+    return;
+  }
+
+  // As ações precisam do repositório inteiro.
+  const full = repo as GitRepo;
+  let busy = false;
+  /** Roda uma ação por vez e redesenha a lista, que continua aberta. */
+  const act = async (run: () => Promise<unknown>) => {
+    if (busy) return;
+    busy = true;
+    try {
+      await run();
+    } catch (err) {
+      console.error("[CommitGraph] WIP action failed:", err);
+      notifyError((err as Error).message);
+    } finally {
+      await showWip(repo, box, true);
+    }
+  };
 
   const staged = files.filter((r) => r.staged).length;
   const line = el("div", "display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;");
@@ -122,11 +143,62 @@ async function showWip(repo: GraphSource, box: HTMLElement): Promise<void> {
   );
 
   const list = el("div", "padding:0 12px 8px 34px;");
-  list.hidden = true;
+  list.hidden = !open;
+  line.setAttribute("aria-expanded", String(open));
+
+  // O stash do isomorphic-git não leva arquivos não rastreados.
+  if (files.some((r) => r.head !== 0)) {
+    const stash = actionButton("Stash");
+    stash.addEventListener("click", () =>
+      void act(async () => {
+        // O stash demora no celular: sem retorno parece que nada aconteceu.
+        stash.disabled = true;
+        stash.textContent = "Stashing...";
+        await full.stashPush();
+        notifyInfo("Changes stashed. Restore them in Stashes.");
+        document.dispatchEvent(new Event("gl:stash-changed"));
+      }),
+    );
+    list.appendChild(stash);
+  }
+
   for (const file of files) {
     const { symbol, color } = getStatusSymbolAndColor(file.key);
-    const item = el("div", "display:flex;gap:8px;padding:4px 0;word-break:break-all;");
-    item.append(el("strong", `color:${color};flex:none;`, symbol), el("span", "", file.filepath));
+    const item = el("div", "display:flex;align-items:center;gap:8px;padding:4px 0;word-break:break-all;");
+
+    const actions: FileMenuItem[] = [];
+    if (file.unstaged) {
+      actions.push({
+        label: "Stage",
+        // Arquivo apagado do disco sai do index.
+        run: () => void act(() => (file.workdir === 0 ? full.remove(file.filepath) : full.add(file.filepath))),
+      });
+    }
+    if (file.staged) {
+      actions.push({ label: "Unstage", run: () => void act(() => full.unstage(file.filepath)) });
+    } else {
+      // Com algo no stage, o discard voltaria ao HEAD e perderia o stage junto.
+      actions.push({
+        label: "Discard changes",
+        run: () =>
+          void act(async () => {
+            const question = `Discard changes in "${file.filepath}"? This cannot be undone.`;
+            if (await askConfirm("Discard changes", question)) {
+              await full.discardChanges(file.filepath, file.head === 0);
+            }
+          }),
+      });
+    }
+
+    const more = actionButton("⋮");
+    more.setAttribute("aria-label", `Actions for ${file.filepath}`);
+    more.addEventListener("click", () => openFileMenu(more, actions));
+
+    item.append(
+      el("strong", `color:${color};flex:none;`, symbol),
+      el("span", "flex:1;", file.filepath),
+      more,
+    );
     list.appendChild(item);
   }
 

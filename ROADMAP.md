@@ -30,7 +30,7 @@ Itens marcados já existem no código. Itens sem marca faltam ou ainda não fora
 
 ### 2. Mudanças em andamento (WIP)
 - [x] Linha de WIP no topo do grafo
-- [ ] Stage, unstage, discard e stash pelo grafo
+- [x] Stage, unstage, discard e stash pelo 
 - [ ] Linhas adicionadas e removidas
 - [ ] Comparar branches e commits pelo grafo
 
