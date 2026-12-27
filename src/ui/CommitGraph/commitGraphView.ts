@@ -108,7 +108,12 @@ async function settle<T>(run: () => Promise<T> | undefined, fallback: T): Promis
 
 /** Resumo do topo; "" quando não há o que dizer (HEAD solto, sem commits). */
 /** Linha de WIP: só aparece quando há mudanças; o toque lista os arquivos. */
-async function showWip(repo: GraphSource, box: HTMLElement, open = false): Promise<void> {
+async function showWip(
+  repo: GraphSource,
+  box: HTMLElement,
+  open = false,
+  onCommit?: () => void,
+): Promise<void> {
   const rows = await settle(() => repo.status?.(), []);
   const files = rows.filter((r) => !r.isIgnored && (r.staged || r.unstaged));
   if (!files.length) {
@@ -129,7 +134,7 @@ async function showWip(repo: GraphSource, box: HTMLElement, open = false): Promi
       console.error("[CommitGraph] WIP action failed:", err);
       notifyError((err as Error).message);
     } finally {
-      await showWip(repo, box, true);
+      await showWip(repo, box, true, onCommit);
     }
   };
 
@@ -162,6 +167,42 @@ async function showWip(repo: GraphSource, box: HTMLElement, open = false): Promi
       }),
     );
     list.appendChild(stash);
+  }
+
+  /** Um por arquivo; só roda quando a lista é aberta. */
+  if (staged && repo.getAuthor) {
+    const message = el(
+      "input",
+      "width:100%;box-sizing:border-box;padding:8px;margin:6px 0;border-radius:6px;" +
+        "border:1px solid var(--border-color);background:var(--primary-color);color:var(--primary-text-color);",
+    ) as HTMLInputElement;
+    message.placeholder = `Message for ${staged} staged file(s)`;
+    // A lista é redesenhada a cada ação: o rascunho fica guardado na caixa.
+    message.value = box.dataset.message ?? "";
+    message.addEventListener("input", () => (box.dataset.message = message.value));
+
+    const commit = actionButton("Commit");
+    commit.addEventListener("click", () =>
+      void act(async () => {
+        const text = message.value.trim();
+        if (!text) {
+          notifyWarning("Write a commit message.");
+          return;
+        }
+        const author = await repo.getAuthor!();
+        if (!author) {
+          notifyWarning("Configure the author before commit.");
+          return;
+        }
+        commit.disabled = true;
+        commit.textContent = "Committing...";
+        await full.commit(text, author);
+        delete box.dataset.message;
+        notifyInfo("Commit created.");
+        onCommit?.();
+      }),
+    );
+    list.append(message, commit);
   }
 
   /** Um por arquivo; só roda quando a lista é aberta. */
@@ -973,7 +1014,7 @@ export function createCommitGraphView(container: HTMLElement) {
       const wip = el("div", "");
       const nodes: HTMLElement[] = [toolbar, wip, list];
       // Sem await: o status de um repo grande demora e não pode segurar o grafo.
-      void showWip(repo, wip);
+      void showWip(repo, wip, false, () => void load(repo, depth));
       if (hasMore) {
         const more = actionButton("Load more", "display:flex;margin:12px auto;");
         more.addEventListener("click", () => void load(repo, depth + PAGE_SIZE));
