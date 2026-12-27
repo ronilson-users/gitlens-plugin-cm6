@@ -938,6 +938,28 @@ export class GitRepo {
    * Conteúdo de um arquivo antes (primeiro pai) e depois de um commit.
    * null = o arquivo não existe daquele lado.
    */
+  /** Um arquivo no HEAD e na pasta (stage e não stage juntos); null se não existe. */
+  async workingVersions(
+    filepath: string,
+  ): Promise<{ before: Uint8Array | null; after: Uint8Array | null }> {
+    const head = await this.readHeadOid();
+    let before: Uint8Array | null = null;
+    if (head) {
+      try {
+        before = await this.readBlobAt(head, filepath);
+      } catch (err) {
+        if ((err as { code?: string }).code !== "NotFoundError") throw err;
+      }
+    }
+    let after: Uint8Array | null = null;
+    try {
+      after = (await this.fs.promises.readFile(`${this.dir}/${filepath}`)) as Uint8Array;
+    } catch (err) {
+      if ((err as { code?: string }).code !== "ENOENT") throw err;
+    }
+    return { before, after };
+  }
+
   async fileVersions(
     oid: string,
     filepath: string,
