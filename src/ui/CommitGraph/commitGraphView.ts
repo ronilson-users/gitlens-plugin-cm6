@@ -810,7 +810,20 @@ export function createCommitGraphView(container: HTMLElement) {
               notifyWarning("Configure the author before rebase.");
               return;
             }
-            const question = `Rebase ${current} onto ${label}? This rewrites history; pushed commits will need a force push.`;
+            // HEAD ancestral do destino é só um avanço: nada é reescrito.
+            // Se o caminho passar do que foi carregado, fica o aviso completo.
+            const parents = new Map(rows.map((r) => [r.commit.oid, r.commit.parent ?? []]));
+            const seen = new Set<string>();
+            const queue = [oid];
+            while (queue.length && !seen.has(headOid ?? "")) {
+              const next = queue.pop()!;
+              if (seen.has(next)) continue;
+              seen.add(next);
+              queue.push(...(parents.get(next) ?? []));
+            }
+            const question = seen.has(headOid ?? "")
+              ? `Fast-forward ${current} to ${label}?`
+              : `Rebase ${current} onto ${label}? This rewrites history; pushed commits will need a force push.`;
             if (!(await askConfirm("Rebase", question))) return;
             const result = await repo.rebaseOnto!(oid, author);
             if (result === "up-to-date") {

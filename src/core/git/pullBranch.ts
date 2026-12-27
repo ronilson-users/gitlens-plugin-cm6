@@ -22,7 +22,7 @@ export async function pullBranch(repo: GitRepo): Promise<number> {
   }
   if (sync.behind === 0) return 0;
   if (sync.ahead > 0) {
-    throw new Error("The branches have diverged. Resolve the merge in the terminal.");
+    throw new Error("The branches have diverged. Use Merge or Rebase in the Commits Graph.");
   }
 
   const upstream = await repo.upstream();
