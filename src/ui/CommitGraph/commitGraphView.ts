@@ -889,10 +889,12 @@ export function createCommitGraphView(container: HTMLElement) {
         const bar = el("div", "display:flex;gap:8px;margin-top:6px;");
         // pushBranch/pullBranch precisam do repositório inteiro.
         const full = repo as GitRepo;
-        const addAction = (label: string, run: () => Promise<string | null>) => {
+        const addAction = (label: string, running: string, run: () => Promise<string | null>) => {
           const button = actionButton(label);
           button.addEventListener("click", async () => {
             for (const b of Array.from(bar.querySelectorAll("button"))) b.disabled = true;
+            // A rede demora: o próprio botão mostra o que está rodando.
+            button.textContent = running;
             try {
               const done = await run();
               if (done) notifyInfo(done);
@@ -908,20 +910,20 @@ export function createCommitGraphView(container: HTMLElement) {
         const push = async (done: string) =>
           (await pushBranch(full, (q) => askConfirm("Push", q))) ? done : null;
 
-        addAction("Fetch", async () => {
+        addAction("Fetch", "Fetching...", async () => {
           await fetchBranch(full);
           return "Fetch completed.";
         });
         if (state.kind === "publish") {
-          addAction("Publish", () => push("Branch published."));
+          addAction("Publish", "Publishing...", () => push("Branch published."));
         } else if (state.kind === "tracking") {
           if (state.behind > 0) {
-            addAction(`Pull (${state.behind})`, async () => {
+            addAction(`Pull (${state.behind})`, "Pulling...", async () => {
               const count = await pullBranch(full);
               return count ? `Pulled ${count} commit(s).` : "Already up to date.";
             });
           }
-          if (state.ahead > 0) addAction(`Push (${state.ahead})`, () => push("Push completed."));
+          if (state.ahead > 0) addAction(`Push (${state.ahead})`, "Pushing...", () => push("Push completed."));
         }
         toolbar.appendChild(bar);
       }
