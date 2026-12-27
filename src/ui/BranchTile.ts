@@ -8,6 +8,7 @@ import { notifyGitError, notifySuccess, notifyWarning } from "./notify";
 import { listWorktrees, type WorktreeFs } from "../core/git/worktrees";
 import { openFileMenu } from "./fileMenu";
 import { askConfirm } from "./confirmDialog";
+import { blockedByUnsaved } from "./unsavedGuard";
 
 // Rede de segurança: checkoutBranch() delega pro isomorphic-git, que por sua
 // vez delega pro window.fs (bridge SAF via IPC nativa do Acode, uma chamada
@@ -462,6 +463,7 @@ async function checkout(
   // feedback ("já está trocando") porque a UI já mostra o estado da
   // operação em andamento — toast extra seria ruído.
   if (checkoutState.busy) return;
+  if (blockedByUnsaved(repo.dir)) return;
   checkoutState.busy = true;
 
   list.classList.add("gl-branch-list--busy");

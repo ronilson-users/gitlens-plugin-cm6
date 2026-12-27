@@ -16,6 +16,7 @@ import { openFileMenu, type FileMenuItem } from "../fileMenu";
 import { getStatusSymbolAndColor } from "../StatusMap";
 import { ICON_BRANCH, ICON_COMMIT_NODE, ICON_COPY, ICON_MERGE, ICON_REFRESH, ICON_REMOTE } from "../icons";
 import { notifyError, notifyInfo, notifyWarning } from "../notify";
+import { blockedByUnsaved } from "../unsavedGuard";
 import { commitUrl } from "./commitLink";
 import { collapseContext, diffLines } from "./diff";
 import { isFiltering, matchesCommit, type GraphFilter } from "./graphFilter";
@@ -24,7 +25,7 @@ import { layoutGraph, sortCommits, type GraphRow } from "./graphLayout";
 export type GraphSource = Pick<GitRepo, "listBranches" | "log" | "changedFiles" | "fileVersions"> &
   Partial<Pick<GitRepo, "currentBranch" | "listTagTargets" | "upstream" | "syncState" | "listRemotes" |
     "hasUncommittedChanges" | "checkoutBranch" | "getAuthor" | "mergeInto" | "cherryPickCommit" | "rebaseOnto" | "createBranch" | "status" |
-    "add" | "remove" | "unstage" | "discardChanges" | "stashPush" | "workingVersions">>;
+    "add" | "remove" | "unstage" | "discardChanges" | "stashPush" | "workingVersions" | "dir">>;
 
 /** Faz o checkout do commit; o botão fica desativado enquanto roda. */
 type Checkout = ((button: HTMLButtonElement) => Promise<void>) & { label?: string };
@@ -640,6 +641,7 @@ export function createCommitGraphView(container: HTMLElement) {
               notifyWarning("Commit or stash your changes before checkout.");
               return;
             }
+            if (repo.dir && blockedByUnsaved(repo.dir)) return;
             if (!(await askConfirm("Checkout commit", question))) return;
             await repo.checkoutBranch!(ref);
             notifyInfo(`Checked out ${target}.`);
@@ -768,7 +770,7 @@ export function createCommitGraphView(container: HTMLElement) {
             created = name;
             if (await repo.hasUncommittedChanges!()) {
               notifyWarning(`Branch ${name} created. Commit or stash your changes to switch to it.`);
-            } else {
+            } else if (!repo.dir || !blockedByUnsaved(repo.dir)) {
               await repo.checkoutBranch!(name);
               notifyInfo(`Created and switched to ${name}.`);
             }
