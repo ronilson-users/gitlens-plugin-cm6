@@ -320,6 +320,56 @@ const DIFF_STYLE = {
   gap: "opacity:0.5;text-align:center;",
 };
 
+/** Linhas adicionadas e removidas; null se for binário, grande demais ou falhar. */
+async function lineStats(repo: GraphSource, oid: string, path: string) {
+  try {
+    const { before, after } = await repo.fileVersions(oid, path);
+    const blobs = [before, after].filter((b) => b !== null);
+    if (blobs.some((b) => b.length > MAX_DIFF_BYTES || b.includes(0))) return null;
+    const decode = (b: Uint8Array | null) => (b ? new TextDecoder().decode(b) : "");
+    const lines = diffLines(decode(before), decode(after));
+    if (!lines) return null;
+    return {
+      added: lines.filter((l) => l.type === "+").length,
+      removed: lines.filter((l) => l.type === "-").length,
+    };
+  } catch (err) {
+    console.error("[CommitGraph] line count failed:", err);
+    return null;
+  }
+}
+
+function statsLabel(added: number, removed: number): HTMLElement {
+  const label = el("span", "margin-left:auto;padding-left:6px;white-space:nowrap;font-weight:normal;");
+  label.append(el("span", "color:#3fb950;", `+${added} `), el("span", "color:#f85149;", `−${removed}`));
+  return label;
+}
+
+/**
+ * Conta um arquivo por vez, sem segurar a lista. O total só aparece quando
+ * todos os `total` arquivos foram vistos; sem número ficam fora da soma.
+ */
+function lineCounter(repo: GraphSource, oid: string, title: HTMLElement, total: number) {
+  let queue = Promise.resolve();
+  let seen = 0;
+  let added = 0;
+  let removed = 0;
+  return (path: string, row: HTMLElement): void => {
+    queue = queue.then(async () => {
+      // Detalhes fechados: para de ler arquivos.
+      if (!row.closest("[data-commit-details]")?.parentElement) return;
+      const stats = await lineStats(repo, oid, path);
+      seen++;
+      if (stats) {
+        added += stats.added;
+        removed += stats.removed;
+        row.firstElementChild?.appendChild(statsLabel(stats.added, stats.removed));
+      }
+      if (seen === total) title.appendChild(statsLabel(added, removed));
+    });
+  };
+}
+
 async function renderDiff(repo: GraphSource, oid: string, path: string, box: HTMLElement): Promise<void> {
   box.textContent = "Loading diff...";
   try {
@@ -441,6 +491,7 @@ function renderDetails(
 ): HTMLElement {
   const { commit } = row;
   const panel = el("div", "display:flex;gap:6px;padding:0 8px;");
+  panel.setAttribute("data-commit-details", "");
 
   const rails = el("div", `position:relative;flex-shrink:0;width:${width * LANE_W}px;`);
   for (const s of row.segments) {
@@ -491,17 +542,20 @@ function renderDetails(
   repo.changedFiles(commit.oid).then(
     (list) => {
       const merge = (commit.parent?.length ?? 0) > 1 ? " (relative to first parent)" : "";
-      files.replaceChildren(el("div", "font-weight:bold;", `${list.length} file(s) changed${merge}`));
-      for (const file of list.slice(0, FILES_SHOWN)) {
-        files.appendChild(renderFile(repo, commit.oid, file));
-      }
+      const title = el("div", "display:flex;font-weight:bold;", `${list.length} file(s) changed${merge}`);
+      files.replaceChildren(title);
+      const count = lineCounter(repo, commit.oid, title, list.length);
+      const addFile = (file: ChangedFile) => {
+        const row = renderFile(repo, commit.oid, file);
+        files.appendChild(row);
+        count(file.path, row);
+      };
+      list.slice(0, FILES_SHOWN).forEach(addFile);
       if (list.length > FILES_SHOWN) {
         const all = actionButton(`Show all (${list.length})`, "display:flex;margin:8px 0;");
         all.addEventListener("click", () => {
           all.remove();
-          for (const file of list.slice(FILES_SHOWN)) {
-            files.appendChild(renderFile(repo, commit.oid, file));
-          }
+          list.slice(FILES_SHOWN).forEach(addFile);
         });
         files.appendChild(all);
       }
