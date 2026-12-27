@@ -387,7 +387,7 @@ function lineCounter(title: HTMLElement, total: number) {
       }
       if (seen === total) title.appendChild(statsLabel(added, removed));
     });
-  };
+  }
 }
 
 async function renderDiff(repo: GraphSource, oid: string, path: string, box: HTMLElement): Promise<void> {
@@ -679,7 +679,7 @@ export function createCommitGraphView(container: HTMLElement) {
         action.label =
           tips.length === 1 ? `Switch to ${tips[0]}` : tips.length > 1 ? "Switch branch" : "Checkout";
         return action;
-      };
+      }
 
       const mergeOf = (oid: string): Checkout | null => {
         if (!repo.mergeInto || !repo.getAuthor || !repo.hasUncommittedChanges) return null;
@@ -695,6 +695,7 @@ export function createCommitGraphView(container: HTMLElement) {
               notifyWarning("Commit or stash your changes before merge.");
               return;
             }
+            if (repo.dir && blockedByUnsaved(repo.dir)) return;
             const author = await repo.getAuthor!();
             if (!author) {
               notifyWarning("Configure the author before merge.");
@@ -730,6 +731,7 @@ export function createCommitGraphView(container: HTMLElement) {
               notifyWarning("Commit or stash your changes before cherry-pick.");
               return;
             }
+            if (repo.dir && blockedByUnsaved(repo.dir)) return;
             const author = await repo.getAuthor!();
             if (!author) {
               notifyWarning("Configure the author before cherry-pick.");
@@ -802,6 +804,7 @@ export function createCommitGraphView(container: HTMLElement) {
               notifyWarning("Commit or stash your changes before rebase.");
               return;
             }
+            if (repo.dir && blockedByUnsaved(repo.dir)) return;
             const author = await repo.getAuthor!();
             if (!author) {
               notifyWarning("Configure the author before rebase.");
