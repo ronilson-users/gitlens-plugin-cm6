@@ -292,3 +292,20 @@ describe("merge com conflito", () => {
     expect(await repo.status()).toEqual([]);
   });
 });
+
+describe("revert", () => {
+  it("cria um commit que desfaz o escolhido", async () => {
+    const oid = await commitFile("base.txt", "novo\n");
+    await repo.revertCommit(oid, author);
+    expect(run("cat base.txt")).toBe("base");
+    expect(await repo.readHeadOid()).not.toBe(oid);
+  });
+
+  it("com conflito não altera nada", async () => {
+    const oid = await commitFile("base.txt", "um\n");
+    const head = await commitFile("base.txt", "dois\n");
+    await expect(repo.revertCommit(oid, author)).rejects.toMatchObject({ code: "MergeConflictError" });
+    expect(await repo.readHeadOid()).toBe(head);
+    expect(await repo.status()).toEqual([]);
+  });
+});

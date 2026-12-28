@@ -78,7 +78,7 @@ async function restoreStash(dir: string, op: "apply" | "pop", index: number): Pr
 const identity = (a: GitAuthor) => `-c user.name=${q(a.name)} -c user.email=${q(a.email)}`;
 
 // Cherry-pick e rebase: com conflito, desfaz tudo para não deixar a pasta pela metade.
-async function runOrAbort(dir: string, a: GitAuthor, op: "cherry-pick" | "rebase", args: string) {
+async function runOrAbort(dir: string, a: GitAuthor, op: "cherry-pick" | "rebase" | "revert", args: string) {
   const output = await sh(
     dir,
     `git ${identity(a)} ${op} ${args} >/dev/null 2>&1 || ` +
@@ -254,6 +254,10 @@ const native: Record<string, (dir: string, ...args: any[]) => Promise<unknown>> 
     if (await isAncestor(dir, oid, "HEAD")) return false;
     await runOrAbort(dir, committer, "cherry-pick", `--keep-redundant-commits ${q(oid)}`);
     return true;
+  },
+  revertCommit: async (dir, oid: string, committer: GitAuthor) => {
+    await onBranch(dir);
+    await runOrAbort(dir, committer, "revert", `--no-edit ${q(oid)}`);
   },
   rebaseOnto: async (dir, target: string, committer: GitAuthor) => {
     await onBranch(dir);

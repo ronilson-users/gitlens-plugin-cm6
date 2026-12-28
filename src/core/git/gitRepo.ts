@@ -1380,13 +1380,18 @@ export class GitRepo {
   async stashDrop(refIdx: number): Promise<void> {
     await git.stash({ fs: this.fs, dir: this.dir, op: "drop", refIdx });
   }
+
+  // Só no Git nativo (ver nativeGit.ts): o isomorphic-git não tem revert.
+  async revertCommit(_oid: string, _committer: GitAuthor): Promise<void> {
+    throw new Error("Revert is only available in terminal folders.");
+  }
 }
 // Nas pastas do terminal, troca o isomorphic-git pelo Git real (ver nativeGit.ts).
 installNativeGit(GitRepo);
 
 // Toda operação que altera o repositório trava a troca de projeto (ver busy.ts).
 const MUTATIONS: (keyof GitRepo)[] = [
-  "initRepository", "checkoutBranch", "mergeInto", "cherryPickCommit", "rebaseOnto",
+  "initRepository", "checkoutBranch", "mergeInto", "cherryPickCommit", "rebaseOnto", "revertCommit",
   "fastForward", "createBranch", "deleteBranch", "add", "addAll", "unstage", "remove",
   "discardChanges", "commit", "amend", "createTag", "deleteTag", "push", "pull",
   "setAuthor", "addRemote", "deleteRemote", "stashPush", "stashApply", "stashPop",

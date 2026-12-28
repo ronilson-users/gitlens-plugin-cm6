@@ -14,17 +14,18 @@ import { pullBranch } from "../../core/git/pullBranch";
 import { pushBranch } from "../../core/git/pushBranch";
 import { openFileMenu, type FileMenuItem } from "../fileMenu";
 import { getStatusSymbolAndColor } from "../StatusMap";
-import { ICON_BRANCH, ICON_COMMIT_NODE, ICON_COPY, ICON_MERGE, ICON_REFRESH, ICON_REMOTE } from "../icons";
+import { ICON_BRANCH, ICON_COMMIT_NODE, ICON_COPY, ICON_HISTORY, ICON_MERGE, ICON_REFRESH, ICON_REMOTE } from "../icons";
 import { notifyError, notifyInfo, notifyWarning } from "../notify";
 import { blockedByUnsaved } from "../unsavedGuard";
 import { commitUrl } from "./commitLink";
+import { terminalPath } from "../../core/git/nativeGit";
 import { collapseContext, diffLines } from "./diff";
 import { isFiltering, matchesCommit, type GraphFilter } from "./graphFilter";
 import { layoutGraph, sortCommits, type GraphRow } from "./graphLayout";
 
 export type GraphSource = Pick<GitRepo, "listBranches" | "log" | "changedFiles" | "fileVersions"> &
   Partial<Pick<GitRepo, "currentBranch" | "listTagTargets" | "upstream" | "syncState" | "listRemotes" |
-    "hasUncommittedChanges" | "checkoutBranch" | "getAuthor" | "mergeInto" | "cherryPickCommit" | "rebaseOnto" | "createBranch" | "status" |
+    "hasUncommittedChanges" | "checkoutBranch" | "getAuthor" | "mergeInto" | "cherryPickCommit" | "revertCommit" | "rebaseOnto" | "createBranch" | "status" |
     "add" | "remove" | "unstage" | "discardChanges" | "stashPush" | "workingVersions" | "dir">>;
 
 /** Faz o checkout do commit; o botão fica desativado enquanto roda. */
@@ -332,22 +333,29 @@ function renderRow(row: GraphRow<CommitInfo>, width: number, labels: RowLabels):
   line.appendChild(createAvatar(commit.author.name, commit.author.email, AVATAR_ROW));
 
   const info = el("div", "flex:1;min-width:0;");
-  const title = el("div", "display:flex;gap:4px;align-items:center;white-space:nowrap;font-size:13px;");
+  const title = el("div", "display:flex;gap:4px;align-items:center;white-space:nowrap;font-size:13px;min-width:0;overflow:hidden;");
   if (labels.detachedHead) title.appendChild(chip("HEAD", color, filled));
-  for (const name of labels.branches) {
-    title.appendChild(
-      name === labels.current ? chip(`● ${name}`, color, filled) : chip(name, color),
-    );
-  }
-  for (const name of labels.tags) {
-    title.appendChild(chip(`🏷 ${name}`, color, "border-style:dashed;"));
-  }
+  // Só duas etiquetas, a branch atual primeiro; o resto vira "+N".
+  const shrink = "min-width:0;overflow:hidden;text-overflow:ellipsis;";
+  const names = [...labels.branches].sort(
+    (a, b) => Number(b === labels.current) - Number(a === labels.current),
+  );
+  const chips = [
+    ...names.map((name) =>
+      name === labels.current
+        ? chip(`● ${name}`, color, filled + shrink)
+        : chip(name, color, shrink),
+    ),
+    ...labels.tags.map((name) => chip(`🏷 ${name}`, color, "border-style:dashed;" + shrink)),
+  ];
+  title.append(...chips.slice(0, 2));
+  if (chips.length > 2) title.appendChild(chip(`+${chips.length - 2}`, color, "flex:none;"));
   if (labels.mark) {
     const mark = el("b", `color:${color};`, labels.mark);
     mark.title = labels.mark === "↑" ? "To push" : "To pull";
     title.appendChild(mark);
   }
-  title.appendChild(el("span", "overflow:hidden;text-overflow:ellipsis;", commit.message.split("\n")[0]));
+  title.appendChild(el("span", "flex:1;min-width:30%;overflow:hidden;text-overflow:ellipsis;", commit.message.split("\n")[0]));
 
   const date = new Date(commit.author.timestamp * 1000).toLocaleDateString();
   const meta = el(
@@ -522,6 +530,7 @@ async function openCommitMenu(
   cherryPick: Checkout | null,
   rebase: Checkout | null,
   newBranch: Checkout | null,
+  revert: Checkout | null,
 ): Promise<void> {
   const remotes = await settle(() => repo.listRemotes?.(), []);
   const remote = remotes.find((r) => r.remote === "origin") ?? remotes[0];
@@ -532,6 +541,7 @@ async function openCommitMenu(
   if (newBranch) add("New branch", ICON_BRANCH, () => void newBranch(anchor));
   if (merge) add("Merge", ICON_MERGE, () => void merge(anchor));
   if (cherryPick) add("Cherry-pick", ICON_COMMIT_NODE, () => void cherryPick(anchor));
+  if (revert) add("Revert", ICON_HISTORY, () => void revert(anchor));
   if (rebase) add("Rebase", ICON_REFRESH, () => void rebase(anchor));
   add("Copy hash", ICON_COPY, () => void copy(oid, "Hash"));
   if (url) add("Copy link", ICON_REMOTE, () => void copy(url, "Link"));
@@ -549,6 +559,7 @@ function renderDetails(
   cherryPick: Checkout | null,
   rebase: Checkout | null,
   newBranch: Checkout | null,
+  revert: Checkout | null,
 ): HTMLElement {
   const { commit } = row;
   const panel = el("div", "display:flex;gap:6px;padding:0 8px;");
@@ -588,7 +599,7 @@ function renderDetails(
   more.setAttribute("aria-label", "More commit actions");
   more.addEventListener("click", (event) => {
     event.stopPropagation();
-    void openCommitMenu(more, repo, commit.oid, merge, cherryPick, rebase, newBranch);
+    void openCommitMenu(more, repo, commit.oid, merge, cherryPick, rebase, newBranch, revert);
   });
   actions.appendChild(more);
   box.append(
@@ -796,6 +807,40 @@ export function createCommitGraphView(container: HTMLElement) {
         };
       };
 
+      const revertOf = (commit: CommitInfo): Checkout | null => {
+        if (!repo.revertCommit || !repo.getAuthor || !repo.hasUncommittedChanges) return null;
+        // Só em pasta do terminal; commits de merge não são suportados.
+        if (!repo.dir || !terminalPath(repo.dir)) return null;
+        if (current === null || commit.parent?.length !== 1) return null;
+        const label = commit.oid.slice(0, 7);
+        return async (button) => {
+          button.disabled = true;
+          try {
+            if (await repo.hasUncommittedChanges!()) {
+              notifyWarning("Commit or stash your changes before revert.");
+              return;
+            }
+            if (blockedByUnsaved(repo.dir!)) return;
+            const author = await repo.getAuthor!();
+            if (!author) {
+              notifyWarning("Configure the author before revert.");
+              return;
+            }
+            const question = `Revert ${label} on ${current}? A new commit will undo its changes.`;
+            if (!(await askConfirm("Revert", question))) return;
+            await repo.revertCommit!(commit.oid, author);
+            notifyInfo(`Reverted ${label}.`);
+            await load(repo, depth);
+          } catch (err) {
+            console.error("[CommitGraph] revert failed:", err);
+            const conflict = (err as { code?: string }).code === "MergeConflictError";
+            notifyError(conflict ? "Revert has conflicts. Nothing was changed." : "Revert failed.");
+          } finally {
+            button.disabled = false;
+          }
+        };
+      };
+
       const newBranchOf = (oid: string): Checkout | null => {
         if (!repo.createBranch || !repo.checkoutBranch || !repo.hasUncommittedChanges) return null;
         return async (button) => {
@@ -904,7 +949,7 @@ export function createCommitGraphView(container: HTMLElement) {
             // O último span do título é a mensagem (antes vêm as branches).
             const title = line.lastElementChild?.firstElementChild?.lastElementChild;
             const truncated = !!title && title.scrollWidth > title.clientWidth;
-            details = renderDetails(row, width, repo, truncated, checkoutOf(oid), mergeOf(oid), cherryPickOf(row.commit), rebaseOf(oid), newBranchOf(oid));
+            details = renderDetails(row, width, repo, truncated, checkoutOf(oid), mergeOf(oid), cherryPickOf(row.commit), rebaseOf(oid), newBranchOf(oid), revertOf(row.commit));
             item.appendChild(details);
           }
         });
