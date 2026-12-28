@@ -5,8 +5,6 @@
  * CLAUDE  TEXTOS PARA O USUáRIO DEIXAR EM INGLÊS
  *
  */
-
-
 import { RepoWatcher, RepoState } from "../core/watchers/RepoWatcher";
 import { HeadWatcher } from "../core/watchers/HeadWatcher";
 import { ActiveFileWatcher } from "../core/watchers/ActiveFileWatcher";
@@ -46,10 +44,10 @@ import {
   ICON_WARNING,
   ICON_REMOTE,
   ICON_FILE_HISTORY,
-  ICON_COMMIT_MERGE,
-  ICON_MERGE,
+  // ICON_COMMIT_MERGE,
+  // ICON_MERGE,
   ICON_SEARCH,
-  ICON_COMPARE, // TODO criar
+  // ICON_COMPARE, // TODO criar
   // os proximos
 } from "./icons";
 

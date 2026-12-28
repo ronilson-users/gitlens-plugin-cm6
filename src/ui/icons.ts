@@ -269,6 +269,25 @@ export const ICON_FILE_HISTORY = svg(`
 `);
 
 // ============================================================================
+// DIFF / COMPARE
+// ============================================================================
+
+export const ICON_DIFF = svg(`
+  <path d="M4 4h6v16H4z"/>
+  <path d="M14 4h6v16h-6z"/>
+  <line x1="16" y1="8" x2="18" y2="8"/>
+  <line x1="16" y1="12" x2="18" y2="12"/>
+  <line x1="16" y1="16" x2="18" y2="16"/>
+`);
+
+export const ICON_COMPARE = svg(`
+  <path d="M12 3v18"/>
+  <path d="M7 8 3 12l4 4"/>
+  <path d="M17 8l4 4-4 4"/>
+  <line x1="3" y1="12" x2="21" y2="12"/>
+`);
+
+// ============================================================================
 // TYPES & UTILITY FUNCTIONS
 // ============================================================================
 
@@ -307,7 +326,9 @@ export type IconName =
   | "repo"
   | "worktree"
   | "check"
-  | "more";
+  | "more"
+  | "diff"
+  | "compare";
 
 
 export const ICONS: Record<IconName, string> = {
@@ -346,6 +367,8 @@ export const ICONS: Record<IconName, string> = {
   focus: ICON_FOCUS,
   "file-history": ICON_FILE_HISTORY,
   "start-guide": ICON_START_GUIDE,
+  diff: ICON_DIFF,
+  compare: ICON_COMPARE,
 };
 
 export const getIcon = (name: IconName): string | undefined => ICONS[name];

@@ -56,7 +56,7 @@ import { askConfirm } from "./confirmDialog";
 import pathUtil from "../Fs/path";
 import { setOpenIntent } from "../core/diffmarks/openIntent";
 import { openDiffTab } from "./diffView";
-import { ICON_ARROW_DOWN, ICON_COPY, ICON_FILE, ICON_PLUS, ICON_SEARCH, ICON_TRASH } from "./icons";
+import { ICON_ARROW_DOWN, ICON_COPY, ICON_FILE, ICON_PLUS, ICON_DIFF, ICON_TRASH } from "./icons";
 
 export interface ChangesTilesHandle {
   unsubscribe: () => void;
@@ -559,7 +559,7 @@ const reloadOne = async (filepath: string): Promise<void> => {
     const open = { label: "Open", icon: ICON_FILE, run: () => void openChangedFile(repo, row, mode) };
     const diff = {
       label: "Show diff",
-      icon: ICON_SEARCH,
+      icon: ICON_DIFF,
       run: () => void openDiffTab(row.filepath, () => repo.workingVersions(row.filepath)),
     };
     const copy = { label: "Copy path", icon: ICON_COPY, run: () => void copyPath(row.filepath) };
