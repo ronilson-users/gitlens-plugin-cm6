@@ -10,7 +10,7 @@ Itens marcados já existem no código. Itens sem marca faltam ou ainda não fora
 - [x] Detalhes do commit, arquivos alterados e diff
 - [x] Copiar hash e link
 - [x] Checkout de commit
-- [x] Merge, cherry-pick e rebase
+- [x] Merge, cherry-pick, rebase e revert
 
 ## Painel lateral
 
@@ -31,7 +31,7 @@ Itens marcados já existem no código. Itens sem marca faltam ou ainda não fora
 ### 2. Mudanças em andamento (WIP)
 - [x] Linha de WIP no topo do grafo
 - [x] Stage, unstage, discard e stash pelo 
-- [ ] Linhas adicionadas e removidas
+- [x] Linhas adicionadas e removidas
 - [ ] Comparar branches e commits pelo grafo
 
 ### 3. Conflitos
