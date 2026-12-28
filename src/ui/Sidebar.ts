@@ -1,4 +1,12 @@
 // ui/Sidebar.ts
+
+/**
+ * TODO 
+ * CLAUDE  TEXTOS PARA O USUáRIO DEIXAR EM INGLÊS
+ *
+ */
+
+
 import { RepoWatcher, RepoState } from "../core/watchers/RepoWatcher";
 import { HeadWatcher } from "../core/watchers/HeadWatcher";
 import { ActiveFileWatcher } from "../core/watchers/ActiveFileWatcher";
@@ -40,7 +48,8 @@ import {
   ICON_FILE_HISTORY,
   ICON_COMMIT_MERGE,
   ICON_MERGE,
-  ICON_SEARCH
+  ICON_SEARCH,
+  ICON_COMPARE, // TODO criar
   // os proximos
 } from "./icons";
 
@@ -349,7 +358,7 @@ private renderNotARepo(dir: string): HTMLElement {
           (window.addedFolder?.length ?? 0) > 1 ? getActiveFolder()?.title : undefined;
         bar?.showSync(project ? { ...state, label: `${project} · ${state.label}` } : state);
       } catch (err) {
-        console.warn("[GitLens] statusbar:", err);
+        console.warn("[Git Scope Lens] statusbar:", err);
       }
     // eslint-disable-next-line no-extra-semi
     };
