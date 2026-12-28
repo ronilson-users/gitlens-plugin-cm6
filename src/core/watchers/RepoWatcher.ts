@@ -266,7 +266,9 @@ private async checkGitEntry(
     ]);
     const git = entries.find((entry) => entry.name === ".git");
     if (!git) return "none";
-    return git.isDirectory ? "repo" : "linked";
+    // No Terminal Public o Git real entende worktrees (.git é um arquivo).
+    const terminal = folderUrl.includes("com.foxdebug.acode/files/public");
+    return git.isDirectory || terminal ? "repo" : "linked";
   } catch (error) {
     // 🔧 TRATAMENTO ESPECÍFICO PARA ERRO DE PERMISSÃO
     if (typeof error === 'string' && 
