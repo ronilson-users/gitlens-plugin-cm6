@@ -753,7 +753,8 @@ export function createCommitGraphView(container: HTMLElement) {
           } catch (err) {
             console.error("[CommitGraph] merge failed:", err);
             const conflict = (err as { code?: string }).code === "MergeConflictError";
-            notifyError(conflict ? "Merge has conflicts. Nothing was changed." : "Merge failed.");
+            const detail = (err as { detail?: string }).detail;
+            notifyError(conflict ? (detail ?? "Merge has conflicts. Nothing was changed.") : "Merge failed.");
           } finally {
             button.disabled = false;
           }

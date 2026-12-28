@@ -58,6 +58,78 @@ async function status(dir: string, filepath?: string): Promise<RawFileStatus[]> 
     });
 }
 
+// Com conflito, os marcadores ficam nos arquivos e o stash é mantido.
+async function restoreStash(dir: string, op: "apply" | "pop", index: number): Promise<void> {
+  const output = await sh(
+    dir,
+    `git stash ${op} -q ${q(`stash@{${Number(index)}}`)} >/dev/null 2>&1 || ` +
+      `echo "FALHOU:$(git diff --name-only --diff-filter=U | tr '\\n' ' ')"`,
+  );
+  const result = output.trim();
+  if (!result.startsWith("FALHOU")) return;
+  const files = result.slice("FALHOU:".length).trim();
+  if (!files) throw new Error("Git could not apply the stash. The stash was kept.");
+  throw Object.assign(new Error("Merge conflict"), {
+    code: "MergeConflictError",
+    detail: `Stash conflict in ${files}. The stash was kept.`,
+  });
+}
+
+const identity = (a: GitAuthor) => `-c user.name=${q(a.name)} -c user.email=${q(a.email)}`;
+
+// Cherry-pick e rebase: com conflito, desfaz tudo para não deixar a pasta pela metade.
+async function runOrAbort(dir: string, a: GitAuthor, op: "cherry-pick" | "rebase", args: string) {
+  const output = await sh(
+    dir,
+    `git ${identity(a)} ${op} ${args} >/dev/null 2>&1 || ` +
+      `{ files=$(git diff --name-only --diff-filter=U | tr '\\n' ' '); ` +
+      `git ${op} --abort >/dev/null 2>&1; echo "FALHOU:$files"; }`,
+  );
+  const result = output.trim();
+  if (!result.startsWith("FALHOU")) return;
+  const files = result.slice("FALHOU:".length).trim();
+  if (!files) throw new Error(`Git refused the ${op}. Nothing was changed.`);
+  throw Object.assign(new Error("Merge conflict"), {
+    code: "MergeConflictError",
+    detail: `Conflict in ${files}. Nothing was changed.`,
+  });
+}
+
+async function onBranch(dir: string): Promise<void> {
+  if (!(await native.currentBranch(dir))) throw new Error("Detached HEAD: switch to a branch.");
+}
+
+const isAncestor = (dir: string, ancestor: string, of: string) =>
+  sh(dir, `git merge-base --is-ancestor ${q(ancestor)} ${q(of)}`).then(
+    () => true,
+    () => false,
+  );
+
+// A tela reconhece AlreadyExistsError (ver gitErrors.ts).
+async function failIfExists(dir: string, check: string, name: string): Promise<void> {
+  const exists = await sh(dir, check).then(() => true, () => false);
+  if (exists) {
+    throw Object.assign(new Error(`"${name}" already exists.`), { code: "AlreadyExistsError" });
+  }
+}
+
+const hasRef = (ref: string) => `git show-ref -q --verify ${q(ref)}`;
+
+// "nome oid [oid do commit]" por linha; o 3º campo só existe em tag anotada.
+async function tags(dir: string, peel: boolean) {
+  const output = await sh(
+    dir,
+    "git for-each-ref --format='%(refname:lstrip=2) %(objectname) %(*objectname)' refs/tags",
+  );
+  return output
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      const [name, oid, target] = line.split(" ");
+      return { name, oid: peel && target ? target : oid };
+    });
+}
+
 const native: Record<string, (dir: string, ...args: any[]) => Promise<unknown>> = {
   getAuthor: async (dir) => {
     const get = (key: string) => sh(dir, `git config ${key}`).then((s) => s.trim(), () => "");
@@ -82,12 +154,44 @@ const native: Record<string, (dir: string, ...args: any[]) => Promise<unknown>> 
   readIndexSignature: (dir) =>
     sh(dir, `stat -c '%y-%s' "$(git rev-parse --git-path index)"`).then((s) => s.trim(), () => ""),
   checkoutBranch: (dir, name: string) => sh(dir, `git checkout -q ${q(name)}`),
-  createBranch: (dir, name: string, checkout = true, start?: string) =>
-    sh(
+  createBranch: async (dir, name: string, checkout = true, start?: string) => {
+    await failIfExists(dir, hasRef(`refs/heads/${name}`), name);
+    await sh(
       dir,
       (checkout ? `git checkout -q -b ${q(name)}` : `git branch ${q(name)}`) +
         (start ? ` ${q(start)}` : ""),
-    ),
+    );
+  },
+  listTags: (dir) => tags(dir, false),
+  listTagTargets: (dir) => tags(dir, true),
+  createTag: async (
+    dir,
+    o: { name: string; ref?: string; annotated?: boolean; message?: string; tagger?: GitAuthor },
+  ) => {
+    if (o.annotated && !o.message) throw new Error("Annotated tag requires a message.");
+    await failIfExists(dir, hasRef(`refs/tags/${o.name}`), o.name);
+    const who = o.tagger ? `${identity(o.tagger)} ` : "";
+    const kind = o.annotated ? `-a -m ${q(o.message!)}` : "--no-sign";
+    await sh(dir, `git ${who}tag ${kind} -- ${q(o.name)} ${q(o.ref ?? "HEAD")}`);
+  },
+  deleteTag: (dir, name: string) => sh(dir, `git tag -d -- ${q(name)}`),
+  listRemotes: async (dir) =>
+    // Sem remotes, o "git config" sai com erro.
+    (await sh(dir, "git config --get-regexp '^remote\\..*\\.url$' || true"))
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => {
+        const space = line.indexOf(" ");
+        return {
+          remote: line.slice("remote.".length, space - ".url".length),
+          url: line.slice(space + 1),
+        };
+      }),
+  addRemote: async (dir, remote: string, url: string) => {
+    await failIfExists(dir, `git config ${q(`remote.${remote}.url`)}`, remote);
+    await sh(dir, `git remote add -- ${q(remote)} ${q(url)}`);
+  },
+  deleteRemote: (dir, remote: string) => sh(dir, `git remote remove -- ${q(remote)}`),
   // A tela pede confirmação antes (ver isMergedIntoHead).
   deleteBranch: (dir, name: string) => sh(dir, `git branch -q -D ${q(name)}`),
   isMergedIntoHead: (dir, name: string) =>
@@ -104,13 +208,63 @@ const native: Record<string, (dir: string, ...args: any[]) => Promise<unknown>> 
       `if git merge-base --is-ancestor ${t} HEAD; then echo up-to-date; ` +
         `else kind=merged; git merge-base --is-ancestor HEAD ${t} && kind=fast-forward; ` +
         `if git ${who} merge -q --no-edit ${t} >/dev/null 2>&1; then echo $kind; ` +
-        `else git merge --abort 2>/dev/null; echo FALHOU; fi; fi`,
+        `else files=$(git diff --name-only --diff-filter=U | tr '\\n' ' '); ` +
+        `git merge --abort 2>/dev/null; echo "FALHOU:$files"; fi; fi`,
     );
     const result = output.trim();
-    if (result === "FALHOU") {
-      throw new Error("Merge com conflito ou falha. Nada foi alterado.");
+    if (result.startsWith("FALHOU")) {
+      const files = result.slice("FALHOU:".length).trim();
+      if (!files) throw new Error("Git refused the merge. Nothing was changed.");
+      throw Object.assign(new Error("Merge conflict"), {
+        code: "MergeConflictError",
+        detail: `Merge conflict in ${files}. Nothing was changed.`,
+      });
     }
     return result;
+  },
+  listStashes: async (dir) =>
+    (await sh(dir, "git stash list"))
+      .split("\n")
+      .filter(Boolean)
+      .map((label, index) => ({ index, label })),
+  // Como no isomorphic-git, guarda só arquivos rastreados.
+  stashPush: (dir, message?: string) =>
+    sh(dir, "git stash push -q" + (message ? ` -m ${q(message)}` : "")),
+  stashApply: (dir, i: number) => restoreStash(dir, "apply", i),
+  stashPop: (dir, i: number) => restoreStash(dir, "pop", i),
+  stashDrop: (dir, i: number) => sh(dir, `git stash drop -q ${q(`stash@{${Number(i)}}`)}`),
+  // Só mexe na pasta: o que está no stage continua lá.
+  discardChanges: (dir, filepath: string, wasNeverCommitted: boolean) =>
+    sh(
+      dir,
+      wasNeverCommitted
+        ? `rm -f -- ${q(filepath)}`
+        : `git --literal-pathspecs restore --source=HEAD --worktree -- ${q(filepath)}`,
+    ),
+  // Sem mensagem, mantém a anterior; o autor original é preservado.
+  amend: async (dir, message: string, committer: GitAuthor) => {
+    await sh(
+      dir,
+      `git ${identity(committer)} commit -q --amend ${message ? `-m ${q(message)}` : "--no-edit"}`,
+    );
+    return native.readHeadOid(dir);
+  },
+  cherryPickCommit: async (dir, oid: string, committer: GitAuthor) => {
+    await onBranch(dir);
+    if (await isAncestor(dir, oid, "HEAD")) return false;
+    await runOrAbort(dir, committer, "cherry-pick", `--keep-redundant-commits ${q(oid)}`);
+    return true;
+  },
+  rebaseOnto: async (dir, target: string, committer: GitAuthor) => {
+    await onBranch(dir);
+    if (await isAncestor(dir, target, "HEAD")) return "up-to-date";
+    const forward = await isAncestor(dir, "HEAD", target);
+    if (!forward) {
+      const merges = await sh(dir, `git rev-list --merges ${q(`${target}..HEAD`)}`);
+      if (merges.trim()) throw new Error("Rebasing merge commits is not supported.");
+    }
+    await runOrAbort(dir, committer, "rebase", q(target));
+    return forward ? "fast-forward" : "rebased";
   },
   status: (dir) => status(dir),
   statusOne: async (dir, filepath: string) => (await status(dir, filepath))[0] ?? null,
