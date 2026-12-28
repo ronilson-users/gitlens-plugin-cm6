@@ -1,4 +1,10 @@
 // src/ui/SettingsPage.ts
+
+/**
+ * TODO 
+ * CLAUDE  TEXTOS PARA O USUáRIO DEIXAR EM INGLÊS
+ */
+
 import type { GitlensConfig } from "../utils/settingsStore";
 
 export const FIELDS: Array<{

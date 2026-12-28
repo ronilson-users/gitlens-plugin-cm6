@@ -12,6 +12,11 @@
 // os outros tiles do plugin, sobrevive à recriação da EditorView (o polling detecta a
 // view nova e reanexa).
 
+/**
+ * TODO CLAUDE Infomaçoes para o usuario em inglẽs
+ *
+ */
+
 import * as git from "isomorphic-git";
 import { BlameService } from "../core/blame/BlameService";
 import { createCachedGitSource } from "../core/blame/gitSource";
@@ -95,7 +100,7 @@ export class BlameController {
     const start = Number(bar.dataset.start);
     const block = this.result.blocks.find((b) => b.start === start);
     if (block) this.openSheet(block.start);
-  };
+  }
 
   constructor(options: BlameControllerOptions) {
     this.getRepo = options.getRepo;
