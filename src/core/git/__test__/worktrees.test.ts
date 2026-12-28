@@ -33,6 +33,7 @@ describe("listWorktrees", () => {
     expect(list).toEqual([
       {
         name: "repo",
+        branch: "main",
         path: "/repo",
         ref: "main",
         detached: false,
