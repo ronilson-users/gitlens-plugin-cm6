@@ -1,10 +1,14 @@
-
+/**
+ * TODO 
+ * CLAUDE  TEXTOS PARA O USUáRIO DEIXAR EM INGLÊS
+ */
 import * as git from "isomorphic-git";
 import { track } from "./busy";
 import http from "isomorphic-git/http/web";
 import { createSyncSource } from "./syncSource";
 import { readSyncState, readUpstream, type SyncState, type Upstream } from "./syncState";
 import { computeScanPaths, parseExcludedDirs, topLevelNames } from "./scanScope";
+import { installNativeGit } from "./nativeGit";
 
 /**
  * De onde vem a setting "Pastas fora do scan" (excludeGlobs). Injetada pelo
@@ -229,7 +233,7 @@ export class GitRepo {
       fs: this.fs,
       dir: this.dir,
       message: " 🚀 Initial commit",
-      author: { name: "Git lens Plugin", email: "plugin@acode.app" },
+      author: { name: "Git Scope Plugin", email: "plugin@acode.app" },
     });
 
     // .gitkeep fica no commit inicial de propósito — é só um arquivo
@@ -404,7 +408,7 @@ export class GitRepo {
     });
     if (result.alreadyMerged) return "up-to-date";
     if (!result.oid) throw new Error("Merge sem resultado.");
-
+    
     await this.fastForward(result.oid);
     return result.fastForward ? "fast-forward" : "merged";
   }
@@ -417,7 +421,7 @@ export class GitRepo {
   async cherryPickCommit(oid: string, committer: GitAuthor): Promise<boolean> {
     const branch = await this.currentBranch();
     if (branch === null) throw new Error("HEAD solto: troque para uma branch.");
-
+  
     const head = await git.resolveRef({ fs: this.fs, dir: this.dir, ref: "HEAD" });
     const contained =
       head === oid ||
@@ -447,6 +451,7 @@ export class GitRepo {
   ): Promise<"rebased" | "fast-forward" | "up-to-date"> {
     const branch = await this.currentBranch();
     if (branch === null) throw new Error("HEAD solto: troque para uma branch.");
+       
     const fs = this.fs;
     const dir = this.dir;
     const contains = async (oid: string, ancestor: string) =>
@@ -616,6 +621,9 @@ export class GitRepo {
       fs: this.fs,
       dir: this.dir,
       ...(filepaths ? { filepaths } : {}),
+      // Status é só leitura: com refresh, ele regravaria o .git/index e pode
+      // desfazer o que um git externo (Termux) escreveu nesse meio tempo.
+      refresh: false,
     });
 
     const result: RawFileStatus[] = [];
@@ -683,6 +691,7 @@ export class GitRepo {
       fs: this.fs,
       dir: this.dir,
       filepaths: [filepath],
+      refresh: false,
     });
     const row = matrix[0];
     if (!row) return null; // fora do repo, ou statusMatrix não achou nada pra esse path
@@ -1372,6 +1381,9 @@ export class GitRepo {
     await git.stash({ fs: this.fs, dir: this.dir, op: "drop", refIdx });
   }
 }
+// Nas pastas do terminal, troca o isomorphic-git pelo Git real (ver nativeGit.ts).
+installNativeGit(GitRepo);
+
 // Toda operação que altera o repositório trava a troca de projeto (ver busy.ts).
 const MUTATIONS: (keyof GitRepo)[] = [
   "initRepository", "checkoutBranch", "mergeInto", "cherryPickCommit", "rebaseOnto",

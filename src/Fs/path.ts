@@ -250,6 +250,9 @@ function uriToPath(uri: string): string {
     return path;
   } else if (uri.startsWith('file:///storage/emulated/0/')) {
     return uri.replace('file:///storage/emulated/0/', '');
+  } else if (/^file:\/\/\/data\/.*com\.foxdebug\.acode\/files\/public/.test(uri)) {
+    // Armazenamento do terminal do Acode (Terminal Public).
+    return decodeURIComponent(uri.slice('file://'.length)).replace(/\/+$/, '');
   }
   throw new Error('Unsupported URI');
 }
@@ -275,6 +278,10 @@ function pathToUri(path: string): string {
 
   // Normaliza o path para garantir consistência
   const normalizedPath = normalizePath(path);
+
+  if (/^\/data\/.*com\.foxdebug\.acode\/files\/public/.test(normalizedPath)) {
+    return `file://${normalizedPath}`;
+  }
 
   // === Ramo Termux ($HOME) ===
   //

@@ -202,6 +202,8 @@ function convertAcodeToGitStat(acodeStat: FileSystem.AcodeStat): FileSystem.Stat
  * em um objeto Error de verdade, pra podermos anexar propriedades
  * (como `.caller`) sem estourar "Cannot create property 'x' on string".
  */
+
+ // WARING  normalizeError  esta definida e nao esta sendo utilizada
 function normalizeError(err: unknown, caller: string): Error & { caller?: string; raw?: unknown } {
   const e: Error & { caller?: string; raw?: unknown } =
     err instanceof Error ? err : new Error(String(err));
@@ -243,6 +245,9 @@ export class PromiseFs implements FileSystem.FsClientPromise {
   ) {
     return async (...args: any[]): Promise<T> => {
       const rawArgs = args;
+      
+       // WARING  rawArgs esta definida e nao esta sendo utilizada
+
       args = paramCleaner(...args);
       try {
         const result = await fn.apply(this, args);
