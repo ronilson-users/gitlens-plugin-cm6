@@ -5,18 +5,23 @@ Plugin para o Acode que traz recursos inspirados no GitLens para o celular.
 ## Funcionalidades
 
 ### Commit Graph
-- Histórico com branches
+- Histórico com branches e tags
 - Busca por mensagem, autor, hash, branch e tag, com filtro por autor
-- Detalhes do commit, arquivos alterados e diff
+- Detalhes do commit, arquivos alterados, linhas adicionadas e removidas e diff
+- Linha de WIP com stage, unstage, descarte e stash
+- Contagem de commits para enviar e receber, com Fetch, Pull, Push e Publish
 - Copiar hash e link
-- Checkout, merge, cherry-pick e rebase
+- Checkout e criação de branch a partir de um commit
+- Merge, cherry-pick, rebase e revert
+- Comparação de um commit com a branch atual
 
-Com conflito, merge, cherry-pick e rebase não alteram a branch.
+Com conflito, merge, cherry-pick, rebase e revert não alteram a branch. Revert está disponível apenas nas pastas do terminal do Acode, e commits de merge não podem ser revertidos.
 
 ### Painel lateral
 - Start Guide para iniciar um repositório, com modelos de projeto
-- Criar branch e trocar de branch
+- Criar, trocar e apagar branch
 - Stage, unstage e descarte de alterações
+- Diff de um arquivo em uma aba do editor, para revisar antes do commit
 - Commit, Commit (Amend), Commit & Push e Commit & Sync
 - Autor dos commits (nome e e-mail)
 - Commits recentes, histórico de arquivo e contribuidores
@@ -29,6 +34,9 @@ Com conflito, merge, cherry-pick e rebase não alteram a branch.
 ### No editor e na barra de status
 - Blame e marcas de alteração no editor
 - Branch atual na barra de status
+
+### Git nativo
+Nas pastas do terminal do Acode, o plugin usa o Git do terminal. Nas demais pastas, usa o isomorphic-git.
 
 ### Token
 Para enviar a um repositório remoto, cadastre o token nas configurações do plugin. No GitHub, um token fine-grained precisa de **Contents: Read and write** no repositório.
