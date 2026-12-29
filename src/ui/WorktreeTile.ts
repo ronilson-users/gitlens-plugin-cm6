@@ -22,7 +22,7 @@ import {
 } from "../core/git/worktrees";
 import { createLoading } from "./Loading";
 
-const ADD_COMMAND = "git worktree add ../pasta -b branch";
+const ADD_COMMAND = "git worktree add ../<path-wt> -b branch-wt";
 
 function line(className: string, text: string): HTMLElement {
   const el = document.createElement("div");
