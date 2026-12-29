@@ -134,6 +134,20 @@ async function tags(dir: string, peel: boolean) {
     });
 }
 
+// Continua ou pula um commit do rebase; pode parar de novo em outro conflito.
+async function rebaseStep(dir: string, a: GitAuthor, flag: "--continue" | "--skip") {
+  const output = await sh(
+    dir,
+    `GIT_EDITOR=true git ${identity(a)} rebase ${flag} >/dev/null 2>&1 || echo FALHOU`,
+  );
+  const state = (await native.mergeState(dir)) as { conflicts: string[] } | null;
+  if (output.trim() === "FALHOU") {
+    if (state?.conflicts.length) return "conflicts";
+    throw new Error(state ? "Nothing to commit here. Use Skip." : "Git could not continue the rebase.");
+  }
+  return state ? "conflicts" : native.readHeadOid(dir);
+}
+
 const native: Record<string, (dir: string, ...args: any[]) => Promise<unknown>> = {
   getAuthor: async (dir) => {
     const get = (key: string) => sh(dir, `git config ${key}`).then((s) => s.trim(), () => "");
@@ -279,10 +293,12 @@ const native: Record<string, (dir: string, ...args: any[]) => Promise<unknown>> 
       dir,
       "op=; git rev-parse -q --verify MERGE_HEAD >/dev/null && op=MERGING; " +
         "git rev-parse -q --verify CHERRY_PICK_HEAD >/dev/null && op=PICKING; " +
+        "{ [ -d \"$(git rev-parse --git-path rebase-merge)\" ] || [ -d \"$(git rev-parse --git-path rebase-apply)\" ]; } && op=REBASING; " +
         "if [ -n \"$op\" ]; then echo $op; " +
         "git -c core.quotePath=false diff --name-only --diff-filter=U; fi",
     );
     const [first, ...conflicts] = output.split("\n").filter(Boolean);
+    if (first === "REBASING") return { conflicts, rebase: true };
     if (first === "PICKING") return { conflicts, cherryPick: true };
     return first === "MERGING" ? { conflicts } : null;
   },
@@ -316,12 +332,33 @@ const native: Record<string, (dir: string, ...args: any[]) => Promise<unknown>> 
     const state = (await native.mergeState(dir)) as { conflicts: string[] } | null;
     if (!state) throw new Error("No merge in progress.");
     if (state.conflicts.length) throw new Error("Resolve all conflicts before continuing.");
+    if ((state as { rebase?: boolean }).rebase) return rebaseStep(dir, a, "--continue");
     await sh(dir, `git ${identity(a)} commit -q --no-edit --cleanup=strip`);
     return native.readHeadOid(dir);
   },
   abortMerge: async (dir) => {
-    const state = (await native.mergeState(dir)) as { cherryPick?: boolean } | null;
-    await sh(dir, `git ${state?.cherryPick ? "cherry-pick" : "merge"} --abort`);
+    const state = (await native.mergeState(dir)) as { cherryPick?: boolean; rebase?: boolean } | null;
+    await sh(dir, `git ${state?.rebase ? "rebase" : state?.cherryPick ? "cherry-pick" : "merge"} --abort`);
+  },
+  skipRebase: (dir, a: GitAuthor) => rebaseStep(dir, a, "--skip"),
+  startRebase: async (dir, target: string, a: GitAuthor) => {
+    await onBranch(dir);
+    if (await native.mergeState(dir)) throw new Error("Finish the operation in progress first.");
+    const dirty = await sh(dir, "git status --porcelain -uno");
+    if (dirty.trim()) throw new Error("Commit or stash your changes before rebase.");
+    if (await isAncestor(dir, target, "HEAD")) return "up-to-date";
+    const forward = await isAncestor(dir, "HEAD", target);
+    if (!forward) {
+      const merges = await sh(dir, `git rev-list --merges ${q(`${target}..HEAD`)}`);
+      if (merges.trim()) throw new Error("Rebasing merge commits is not supported.");
+    }
+    const output = await sh(
+      dir,
+      `git ${identity(a)} rebase ${q(target)} >/dev/null 2>&1 || echo FALHOU`,
+    );
+    if (output.trim() !== "FALHOU") return forward ? "fast-forward" : "rebased";
+    if (await native.mergeState(dir)) return "conflicts";
+    throw new Error("Git refused the rebase. Nothing was changed.");
   },
   startCherryPick: async (dir, oid: string, a: GitAuthor) => {
     await onBranch(dir);

@@ -384,3 +384,41 @@ describe("cherry-pick com resolução manual", () => {
     expect(run("cat base.txt")).toBe("main");
   });
 });
+
+describe("rebase com resolução manual", () => {
+  let before = "";
+  const conflict = async () => {
+    await repo.createBranch("outra");
+    await commitFile("base.txt", "outra\n", "um");
+    await commitFile("o.txt", "o\n", "dois");
+    before = await repo.readHeadOid();
+    await repo.checkoutBranch("main");
+    await commitFile("base.txt", "main\n");
+    await repo.checkoutBranch("outra");
+    expect(await repo.startRebase("main", author)).toBe("conflicts");
+  };
+
+  it("resolve e continua até o fim", async () => {
+    await conflict();
+    expect(await repo.mergeState()).toEqual({ conflicts: ["base.txt"], rebase: true });
+    write("base.txt", "resolvido\n");
+    await repo.markResolved("base.txt");
+    await repo.continueMerge(author);
+    expect(await repo.mergeState()).toBeNull();
+    expect(run("git rev-list --count main..HEAD")).toBe("2");
+  });
+
+  it("skip descarta o commit em conflito", async () => {
+    await conflict();
+    await repo.skipRebase(author);
+    expect(await repo.mergeState()).toBeNull();
+    expect(run("git log --format=%s main..HEAD")).toBe("dois");
+  });
+
+  it("abort volta ao estado anterior", async () => {
+    await conflict();
+    await repo.abortMerge();
+    expect(await repo.mergeState()).toBeNull();
+    expect(await repo.readHeadOid()).toBe(before);
+  });
+});

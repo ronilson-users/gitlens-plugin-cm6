@@ -26,7 +26,7 @@ import { layoutGraph, sortCommits, type GraphRow } from "./graphLayout";
 
 export type GraphSource = Pick<GitRepo, "listBranches" | "log" | "changedFiles" | "fileVersions"> &
   Partial<Pick<GitRepo, "currentBranch" | "listTagTargets" | "upstream" | "syncState" | "listRemotes" |
-    "hasUncommittedChanges" | "checkoutBranch" | "getAuthor" | "mergeInto" | "startMerge" | "startCherryPick" | "mergeState" | "markResolved" | "continueMerge" | "abortMerge" | "cherryPickCommit" | "revertCommit" | "compare" | "compareVersions" | "rebaseOnto" | "createBranch" | "status" |
+    "hasUncommittedChanges" | "checkoutBranch" | "getAuthor" | "mergeInto" | "startMerge" | "startRebase" | "skipRebase" | "startCherryPick" | "mergeState" | "markResolved" | "continueMerge" | "abortMerge" | "cherryPickCommit" | "revertCommit" | "compare" | "compareVersions" | "rebaseOnto" | "createBranch" | "status" |
     "add" | "remove" | "unstage" | "discardChanges" | "stashPush" | "workingVersions" | "dir">>;
 
 /** Faz o checkout do commit; o botão fica desativado enquanto roda. */
@@ -987,7 +987,21 @@ export function createCommitGraphView(container: HTMLElement) {
               ? `Fast-forward ${current} to ${label}?`
               : `Rebase ${current} onto ${label}? This rewrites history; pushed commits will need a force push.`;
             if (!(await askConfirm("Rebase", question))) return;
-            const result = await repo.rebaseOnto!(oid, author);
+            // Pasta do terminal: o conflito pode ser resolvido à mão.
+            const manual = !!repo.startRebase && !!repo.dir && !!terminalPath(repo.dir);
+            const result = manual
+              ? await repo.startRebase!(oid, author)
+              : await repo.rebaseOnto!(oid, author);
+            if (result === "conflicts") {
+              const question = "Conflicts found. Resolve them now? Cancel aborts the rebase.";
+              if (await askConfirm("Rebase conflict", question)) {
+                await load(repo, depth);
+              } else {
+                await repo.abortMerge!();
+                notifyInfo("Rebase aborted.");
+              }
+              return;
+            }
             if (result === "up-to-date") {
               notifyInfo("Already up to date.");
               return;
@@ -997,7 +1011,7 @@ export function createCommitGraphView(container: HTMLElement) {
           } catch (err) {
             console.error("[CommitGraph] rebase failed:", err);
             const conflict = (err as { code?: string }).code === "MergeConflictError";
-            notifyError(conflict ? "Rebase has conflicts. Your branch was not changed." : "Rebase failed.");
+            notifyError(conflict ? "Rebase has conflicts. Your branch was not changed." : ((err as Error).message || "Rebase failed."));
           } finally {
             button.disabled = false;
           }

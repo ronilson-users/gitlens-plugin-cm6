@@ -13,10 +13,10 @@ Plugin para o Acode que traz recursos inspirados no GitLens para o celular.
 - Copiar hash e link
 - Checkout e criação de branch a partir de um commit
 - Merge, cherry-pick, rebase e revert
-- Resolução manual de conflitos de merge e cherry-pick, com Continue e Abort
+- Resolução manual de conflitos de merge, cherry-pick e rebase, com Continue, Skip (no rebase) e Abort
 - Comparação de um commit com a branch atual
 
-Nas pastas do terminal do Acode, conflitos de merge e cherry-pick podem ser resolvidos à mão ou abortados, e o stage recusa arquivos que ainda têm marcadores de conflito. Nas demais pastas, o conflito não altera a branch, assim como no rebase e no revert. Revert está disponível apenas nas pastas do terminal do Acode, e commits de merge não podem ser revertidos.
+Nas pastas do terminal do Acode, conflitos de merge, cherry-pick e rebase podem ser resolvidos à mão ou abortados, e o stage recusa arquivos que ainda têm marcadores de conflito. Nas demais pastas, o conflito não altera a branch, assim como no revert. Revert está disponível apenas nas pastas do terminal do Acode, e commits de merge não podem ser revertidos.
 
 ### Painel lateral
 - Start Guide para iniciar um repositório, com modelos de projeto
