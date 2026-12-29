@@ -374,6 +374,17 @@ const native: Record<string, (dir: string, ...args: any[]) => Promise<unknown>> 
     if (await native.mergeState(dir)) return "conflicts";
     throw new Error("Git refused the cherry-pick. Nothing was changed.");
   },
+  // Usado pelo botão de pull (ver pullBranch.ts): o fetch vem antes.
+  fastForward: async (dir, target: string) => {
+    await onBranch(dir);
+    const output = await sh(
+      dir,
+      `git merge -q --ff-only ${q(target)} >/dev/null 2>&1 || echo FALHOU`,
+    );
+    if (output.trim() === "FALHOU") {
+      throw new Error("Git could not fast-forward the branch. Nothing was changed.");
+    }
+  },
   status: (dir) => status(dir),
   statusOne: async (dir, filepath: string) => (await status(dir, filepath))[0] ?? null,
   add: async (dir, filepath: string) => {
