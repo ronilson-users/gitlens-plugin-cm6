@@ -54,8 +54,8 @@ Itens marcados já existem no código. Itens sem marca faltam ou ainda não fora
 - [ ] Busca em linguagem natural
 
 ### Baixa prioridade
+- [ ] Resolução de conflitos com IA
 - [ ] Colunas configuráveis e minimap
 - [ ] Visual History e saúde do repositório
 - [ ] Limpeza de branches mergeadas
 - [ ] GitHub Merge Queue e monitoramento de agents
-- [ ] Resolução com IA
