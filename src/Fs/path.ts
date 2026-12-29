@@ -260,7 +260,7 @@ function uriToPath(uri: string): string {
 /**
  * Converte um path para URI do Android SAF (Storage Access Framework)
  *
- * @param path - Path absoluto (ex: "/$HOME/projeto" ou "/storage/emulated/0/pasta")
+ * @param path - Path absoluto (ex: "/$HOME/projeto" ou "/storage/emulated/0/path")
  * @returns URI content:// compatível com SAF
  * @throws {Error} Se o path for relativo (".", "..", "./") ou vazio
  */
