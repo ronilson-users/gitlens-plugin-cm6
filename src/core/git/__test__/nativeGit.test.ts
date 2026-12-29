@@ -309,3 +309,35 @@ describe("revert", () => {
     expect(await repo.status()).toEqual([]);
   });
 });
+
+describe("merge com resolução manual", () => {
+  const conflict = async () => {
+    await repo.createBranch("outra");
+    await commitFile("base.txt", "outra\n");
+    await repo.checkoutBranch("main");
+    await commitFile("base.txt", "main\n");
+    return repo.startMerge("outra", author);
+  };
+
+  it("mantém o conflito, resolve e continua", async () => {
+    expect(await conflict()).toBe("conflicts");
+    expect(await repo.mergeState()).toEqual({ conflicts: ["base.txt"] });
+    await expect(repo.markResolved("base.txt")).rejects.toThrow("conflict markers");
+    await expect(repo.continueMerge(author)).rejects.toThrow("Resolve all");
+
+    write("base.txt", "resolvido\n");
+    await repo.markResolved("base.txt");
+    await repo.continueMerge(author);
+    expect(await repo.mergeState()).toBeNull();
+    expect(run("git rev-list --parents -n 1 HEAD").split(" ")).toHaveLength(3);
+    expect(run("git log -1 --format=%B")).not.toContain("#");
+  });
+
+  it("abort volta ao estado anterior", async () => {
+    await conflict();
+    await repo.abortMerge();
+    expect(await repo.mergeState()).toBeNull();
+    expect(run("cat base.txt")).toBe("main");
+    expect(await repo.status()).toEqual([]);
+  });
+});
