@@ -28,7 +28,7 @@ Itens marcados já existem no código. Itens sem marca faltam ou ainda não fora
 - [x] Apagar branch (no painel Branch)
 - [x] Push, pull e publish pelo grafo
 - [x] Bloquear troca de branch com abas não salvas
-- [ ] Recarregar as abas após trocar de branch (conferir como o Acode reage)
+- [X] Recarregar as abas após trocar de branch (conferir como o Acode reage)
 
 ### 2. Mudanças em andamento (WIP)
 - [x] Linha de WIP no topo do grafo
