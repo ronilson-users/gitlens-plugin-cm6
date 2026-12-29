@@ -333,7 +333,7 @@ class GitScopeLens {
     this.sidebarApps.add(
       this.iconClass,
       this.sidebarAppId,
-      "Git Lens Acode",
+      "Git Scope Acode",
       (container: HTMLElement) => {
         container.className = "container-sidebar-lens";
 
