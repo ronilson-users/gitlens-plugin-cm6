@@ -33,7 +33,7 @@ function openInEditor(dir: string, filepath: string): void {
 
 function button(label: string, onClick: () => Promise<void>): HTMLButtonElement {
   const node = document.createElement("button");
-  node.className = "gl-btn";
+  node.className = "gl-btn"; node.style.cssText = "width:auto;flex:none;padding:6px 12px;background:transparent;color:inherit;border:1px solid rgba(128,128,128,0.4);border-radius:6px;";
   node.textContent = label;
   node.addEventListener("click", async () => {
     node.disabled = true;
@@ -78,7 +78,7 @@ export async function showMergePanel(
     const row = document.createElement("div");
     row.style.cssText = "display:flex;gap:8px;align-items:center;margin-bottom:6px;";
     const name = button(filepath, async () => openInEditor(dir, filepath));
-    name.style.cssText = "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left;";
+    name.style.cssText += "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left;";
     row.append(
       name,
       button("Mark as resolved", async () => {
