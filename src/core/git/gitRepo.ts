@@ -1387,8 +1387,12 @@ export class GitRepo {
   }
 
   // Merge com resolução manual: só no Git nativo (ver nativeGit.ts).
-  async mergeState(): Promise<{ conflicts: string[] } | null> {
+  async mergeState(): Promise<{ conflicts: string[]; cherryPick?: boolean } | null> {
     return null;
+  }
+
+  async startCherryPick(_oid: string, _author: GitAuthor): Promise<string> {
+    throw new Error("Conflict resolution is only available in terminal folders.");
   }
 
   async startMerge(_theirs: string, _author: GitAuthor): Promise<string> {
@@ -1412,7 +1416,7 @@ installNativeGit(GitRepo);
 
 // Toda operação que altera o repositório trava a troca de projeto (ver busy.ts).
 const MUTATIONS: (keyof GitRepo)[] = [
-  "initRepository", "checkoutBranch", "mergeInto", "cherryPickCommit", "rebaseOnto", "revertCommit", "startMerge", "markResolved", "continueMerge", "abortMerge",
+  "initRepository", "checkoutBranch", "mergeInto", "cherryPickCommit", "rebaseOnto", "revertCommit", "startMerge", "startCherryPick", "markResolved", "continueMerge", "abortMerge",
   "fastForward", "createBranch", "deleteBranch", "add", "addAll", "unstage", "remove",
   "discardChanges", "commit", "amend", "createTag", "deleteTag", "push", "pull",
   "setAuthor", "addRemote", "deleteRemote", "stashPush", "stashApply", "stashPop",

@@ -55,7 +55,7 @@ export async function showMergePanel(
   reload: () => void,
 ): Promise<void> {
   if (!repo.mergeState || !repo.dir) return;
-  let state: { conflicts: string[] } | null;
+  let state: { conflicts: string[]; cherryPick?: boolean } | null;
   try {
     state = await repo.mergeState();
   } catch (err) {
@@ -64,14 +64,15 @@ export async function showMergePanel(
   }
   if (!state) return;
   const dir = repo.dir;
+  const op = state.cherryPick ? "Cherry-pick" : "Merge";
 
   const panel = document.createElement("div");
   panel.style.cssText = "margin:8px 12px;padding:8px;border:1px solid #f0a030;border-radius:6px;";
   const title = document.createElement("div");
   title.style.cssText = "font-weight:bold;margin-bottom:6px;";
   title.textContent = state.conflicts.length
-    ? `Merge in progress: ${state.conflicts.length} conflict(s)`
-    : "Merge in progress: all conflicts resolved";
+    ? `${op} in progress: ${state.conflicts.length} conflict(s)`
+    : `${op} in progress: all conflicts resolved`;
   panel.appendChild(title);
 
   for (const filepath of state.conflicts) {
@@ -94,22 +95,22 @@ export async function showMergePanel(
   actions.style.cssText = "display:flex;gap:8px;";
   if (!state.conflicts.length) {
     actions.appendChild(
-      button("Continue merge", async () => {
+      button(`Continue ${op.toLowerCase()}`, async () => {
         if (blockedByUnsaved(dir)) return;
         const author = await repo.getAuthor!();
         if (!author) return void notifyWarning("Configure the author before continuing.");
         await repo.continueMerge!(author);
-        notifyInfo("Merge completed.");
+        notifyInfo(`${op} completed.`);
         reload();
       }),
     );
   }
   actions.appendChild(
-    button("Abort merge", async () => {
-      const question = "Abort the merge? Conflict resolutions will be lost.";
-      if (!(await askConfirm("Abort merge", question))) return;
+    button(`Abort ${op.toLowerCase()}`, async () => {
+      const question = `Abort the ${op.toLowerCase()}? Conflict resolutions will be lost.`;
+      if (!(await askConfirm(`Abort ${op.toLowerCase()}`, question))) return;
       await repo.abortMerge!();
-      notifyInfo("Merge aborted.");
+      notifyInfo(`${op} aborted.`);
       reload();
     }),
   );

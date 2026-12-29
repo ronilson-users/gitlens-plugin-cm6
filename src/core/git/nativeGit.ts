@@ -277,10 +277,13 @@ const native: Record<string, (dir: string, ...args: any[]) => Promise<unknown>> 
   mergeState: async (dir) => {
     const output = await sh(
       dir,
-      "if git rev-parse -q --verify MERGE_HEAD >/dev/null; then echo MERGING; " +
+      "op=; git rev-parse -q --verify MERGE_HEAD >/dev/null && op=MERGING; " +
+        "git rev-parse -q --verify CHERRY_PICK_HEAD >/dev/null && op=PICKING; " +
+        "if [ -n \"$op\" ]; then echo $op; " +
         "git -c core.quotePath=false diff --name-only --diff-filter=U; fi",
     );
     const [first, ...conflicts] = output.split("\n").filter(Boolean);
+    if (first === "PICKING") return { conflicts, cherryPick: true };
     return first === "MERGING" ? { conflicts } : null;
   },
   // Como o mergeInto, mas com conflito o merge fica aberto.
@@ -316,7 +319,24 @@ const native: Record<string, (dir: string, ...args: any[]) => Promise<unknown>> 
     await sh(dir, `git ${identity(a)} commit -q --no-edit --cleanup=strip`);
     return native.readHeadOid(dir);
   },
-  abortMerge: (dir) => sh(dir, "git merge --abort"),
+  abortMerge: async (dir) => {
+    const state = (await native.mergeState(dir)) as { cherryPick?: boolean } | null;
+    await sh(dir, `git ${state?.cherryPick ? "cherry-pick" : "merge"} --abort`);
+  },
+  startCherryPick: async (dir, oid: string, a: GitAuthor) => {
+    await onBranch(dir);
+    if (await native.mergeState(dir)) throw new Error("Finish the operation in progress first.");
+    const dirty = await sh(dir, "git status --porcelain -uno");
+    if (dirty.trim()) throw new Error("Commit or stash your changes before cherry-pick.");
+    if (await isAncestor(dir, oid, "HEAD")) return "contained";
+    const output = await sh(
+      dir,
+      `git ${identity(a)} cherry-pick --keep-redundant-commits ${q(oid)} >/dev/null 2>&1 || echo FALHOU`,
+    );
+    if (output.trim() !== "FALHOU") return "done";
+    if (await native.mergeState(dir)) return "conflicts";
+    throw new Error("Git refused the cherry-pick. Nothing was changed.");
+  },
   status: (dir) => status(dir),
   statusOne: async (dir, filepath: string) => (await status(dir, filepath))[0] ?? null,
   add: async (dir, filepath: string) => {

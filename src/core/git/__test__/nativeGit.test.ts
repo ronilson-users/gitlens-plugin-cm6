@@ -356,3 +356,31 @@ describe("stage durante conflito", () => {
     expect(await repo.mergeState()).toEqual({ conflicts: [] });
   });
 });
+
+describe("cherry-pick com resolução manual", () => {
+  const conflict = async () => {
+    await repo.createBranch("outra");
+    const oid = await commitFile("base.txt", "outra\n", "da outra");
+    await repo.checkoutBranch("main");
+    await commitFile("base.txt", "main\n");
+    expect(await repo.startCherryPick(oid, author)).toBe("conflicts");
+  };
+
+  it("resolve e continua com um commit só", async () => {
+    await conflict();
+    expect(await repo.mergeState()).toEqual({ conflicts: ["base.txt"], cherryPick: true });
+    write("base.txt", "resolvido\n");
+    await repo.markResolved("base.txt");
+    await repo.continueMerge(author);
+    expect(await repo.mergeState()).toBeNull();
+    expect(run("git log -1 --format=%s")).toBe("da outra");
+    expect(run("git rev-list --parents -n 1 HEAD").split(" ")).toHaveLength(2);
+  });
+
+  it("abort volta ao estado anterior", async () => {
+    await conflict();
+    await repo.abortMerge();
+    expect(await repo.mergeState()).toBeNull();
+    expect(run("cat base.txt")).toBe("main");
+  });
+});

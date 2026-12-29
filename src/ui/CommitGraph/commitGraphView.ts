@@ -26,7 +26,7 @@ import { layoutGraph, sortCommits, type GraphRow } from "./graphLayout";
 
 export type GraphSource = Pick<GitRepo, "listBranches" | "log" | "changedFiles" | "fileVersions"> &
   Partial<Pick<GitRepo, "currentBranch" | "listTagTargets" | "upstream" | "syncState" | "listRemotes" |
-    "hasUncommittedChanges" | "checkoutBranch" | "getAuthor" | "mergeInto" | "startMerge" | "mergeState" | "markResolved" | "continueMerge" | "abortMerge" | "cherryPickCommit" | "revertCommit" | "compare" | "compareVersions" | "rebaseOnto" | "createBranch" | "status" |
+    "hasUncommittedChanges" | "checkoutBranch" | "getAuthor" | "mergeInto" | "startMerge" | "startCherryPick" | "mergeState" | "markResolved" | "continueMerge" | "abortMerge" | "cherryPickCommit" | "revertCommit" | "compare" | "compareVersions" | "rebaseOnto" | "createBranch" | "status" |
     "add" | "remove" | "unstage" | "discardChanges" | "stashPush" | "workingVersions" | "dir">>;
 
 /** Faz o checkout do commit; o botão fica desativado enquanto roda. */
@@ -809,7 +809,22 @@ export function createCommitGraphView(container: HTMLElement) {
               return;
             }
             if (!(await askConfirm("Cherry-pick", `Apply ${label} onto ${current}?`))) return;
-            if (!(await repo.cherryPickCommit!(commit.oid, author))) {
+            // Pasta do terminal: o conflito pode ser resolvido à mão.
+            const manual = !!repo.startCherryPick && !!repo.dir && !!terminalPath(repo.dir);
+            const result = manual
+              ? await repo.startCherryPick!(commit.oid, author)
+              : (await repo.cherryPickCommit!(commit.oid, author)) ? "done" : "contained";
+            if (result === "conflicts") {
+              const question = "Conflicts found. Resolve them now? Cancel aborts the cherry-pick.";
+              if (await askConfirm("Cherry-pick conflict", question)) {
+                await load(repo, depth);
+              } else {
+                await repo.abortMerge!();
+                notifyInfo("Cherry-pick aborted.");
+              }
+              return;
+            }
+            if (result === "contained") {
               notifyInfo("This commit is already in the current branch.");
               return;
             }
@@ -818,7 +833,7 @@ export function createCommitGraphView(container: HTMLElement) {
           } catch (err) {
             console.error("[CommitGraph] cherry-pick failed:", err);
             const conflict = (err as { code?: string }).code === "MergeConflictError";
-            notifyError(conflict ? "Cherry-pick has conflicts. Nothing was changed." : "Cherry-pick failed.");
+            notifyError(conflict ? "Cherry-pick has conflicts. Nothing was changed." : ((err as Error).message || "Cherry-pick failed."));
           } finally {
             button.disabled = false;
           }
