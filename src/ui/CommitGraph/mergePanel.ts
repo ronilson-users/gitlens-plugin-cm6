@@ -9,7 +9,7 @@ import { notifyError, notifyInfo, notifyWarning } from "../notify";
 import { blockedByUnsaved } from "../unsavedGuard";
 
 type MergeSource = Partial<
-  Pick<GitRepo, "dir" | "mergeState" | "markResolved" | "continueMerge" | "abortMerge" | "getAuthor">
+  Pick<GitRepo, "dir" | "mergeState" | "markResolved" | "continueMerge" | "skipRebase" | "abortMerge" | "getAuthor">
 >;
 
 function openInEditor(dir: string, filepath: string): void {
@@ -55,7 +55,7 @@ export async function showMergePanel(
   reload: () => void,
 ): Promise<void> {
   if (!repo.mergeState || !repo.dir) return;
-  let state: { conflicts: string[]; cherryPick?: boolean } | null;
+  let state: { conflicts: string[]; cherryPick?: boolean; rebase?: boolean } | null;
   try {
     state = await repo.mergeState();
   } catch (err) {
@@ -64,7 +64,7 @@ export async function showMergePanel(
   }
   if (!state) return;
   const dir = repo.dir;
-  const op = state.cherryPick ? "Cherry-pick" : "Merge";
+  const op = state.rebase ? "Rebase" : state.cherryPick ? "Cherry-pick" : "Merge";
 
   const panel = document.createElement("div");
   panel.style.cssText = "margin:8px 12px;padding:8px;border:1px solid #f0a030;border-radius:6px;";
@@ -99,8 +99,21 @@ export async function showMergePanel(
         if (blockedByUnsaved(dir)) return;
         const author = await repo.getAuthor!();
         if (!author) return void notifyWarning("Configure the author before continuing.");
-        await repo.continueMerge!(author);
-        notifyInfo(`${op} completed.`);
+        const result = await repo.continueMerge!(author);
+        if (result === "conflicts") notifyWarning("The next commit has conflicts.");
+        else notifyInfo(`${op} completed.`);
+        reload();
+      }),
+    );
+  }
+  if (state.rebase) {
+    actions.appendChild(
+      button("Skip commit", async () => {
+        const question = "Skip this commit? Its changes will not be applied.";
+        if (!(await askConfirm("Skip commit", question))) return;
+        const author = await repo.getAuthor!();
+        if (!author) return void notifyWarning("Configure the author before skipping.");
+        await repo.skipRebase!(author);
         reload();
       }),
     );
