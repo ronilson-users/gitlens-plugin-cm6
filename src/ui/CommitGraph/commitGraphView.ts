@@ -18,6 +18,7 @@ import { ICON_BRANCH, ICON_COMMIT_NODE, ICON_COMPARE, ICON_COPY, ICON_HISTORY, I
 import { notifyError, notifyInfo, notifyWarning } from "../notify";
 import { blockedByUnsaved } from "../unsavedGuard";
 import { commitUrl } from "./commitLink";
+import { showMergePanel } from "./mergePanel";
 import { terminalPath } from "../../core/git/nativeGit";
 import { collapseContext, diffLines } from "./diff";
 import { isFiltering, matchesCommit, type GraphFilter } from "./graphFilter";
@@ -25,7 +26,7 @@ import { layoutGraph, sortCommits, type GraphRow } from "./graphLayout";
 
 export type GraphSource = Pick<GitRepo, "listBranches" | "log" | "changedFiles" | "fileVersions"> &
   Partial<Pick<GitRepo, "currentBranch" | "listTagTargets" | "upstream" | "syncState" | "listRemotes" |
-    "hasUncommittedChanges" | "checkoutBranch" | "getAuthor" | "mergeInto" | "cherryPickCommit" | "revertCommit" | "compare" | "compareVersions" | "rebaseOnto" | "createBranch" | "status" |
+    "hasUncommittedChanges" | "checkoutBranch" | "getAuthor" | "mergeInto" | "startMerge" | "mergeState" | "markResolved" | "continueMerge" | "abortMerge" | "cherryPickCommit" | "revertCommit" | "compare" | "compareVersions" | "rebaseOnto" | "createBranch" | "status" |
     "add" | "remove" | "unstage" | "discardChanges" | "stashPush" | "workingVersions" | "dir">>;
 
 /** Faz o checkout do commit; o botão fica desativado enquanto roda. */
@@ -757,7 +758,21 @@ export function createCommitGraphView(container: HTMLElement) {
               return;
             }
             if (!(await askConfirm("Merge", `Merge ${label} into ${current}?`))) return;
-            const result = await repo.mergeInto!(source, author);
+            // Pasta do terminal: o conflito pode ser resolvido à mão.
+            const manual = !!repo.startMerge && !!repo.dir && !!terminalPath(repo.dir);
+            const result = manual
+              ? await repo.startMerge!(source, author)
+              : await repo.mergeInto!(source, author);
+            if (result === "conflicts") {
+              const question = "Conflicts found. Resolve them now? Cancel aborts the merge.";
+              if (await askConfirm("Merge conflict", question)) {
+                await load(repo, depth);
+              } else {
+                await repo.abortMerge!();
+                notifyInfo("Merge aborted.");
+              }
+              return;
+            }
             if (result === "up-to-date") {
               notifyInfo("Already up to date.");
               return;
@@ -768,7 +783,7 @@ export function createCommitGraphView(container: HTMLElement) {
             console.error("[CommitGraph] merge failed:", err);
             const conflict = (err as { code?: string }).code === "MergeConflictError";
             const detail = (err as { detail?: string }).detail;
-            notifyError(conflict ? (detail ?? "Merge has conflicts. Nothing was changed.") : "Merge failed.");
+            notifyError(conflict ? (detail ?? "Merge has conflicts. Nothing was changed.") : ((err as Error).message || "Merge failed."));
           } finally {
             button.disabled = false;
           }
@@ -1103,7 +1118,9 @@ export function createCommitGraphView(container: HTMLElement) {
       renderList();
 
       const wip = el("div", "");
-      const nodes: HTMLElement[] = [toolbar, wip, list];
+      const merging = el("div", "");
+      const nodes: HTMLElement[] = [toolbar, merging, wip, list];
+      void showMergePanel(repo, merging, () => void load(repo, depth));
       // Sem await: o status de um repo grande demora e não pode segurar o grafo.
       void showWip(repo, wip, false, () => void load(repo, depth));
       if (hasMore) {

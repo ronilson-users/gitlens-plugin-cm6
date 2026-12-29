@@ -1385,13 +1385,34 @@ export class GitRepo {
   async revertCommit(_oid: string, _committer: GitAuthor): Promise<void> {
     throw new Error("Revert is only available in terminal folders.");
   }
+
+  // Merge com resolução manual: só no Git nativo (ver nativeGit.ts).
+  async mergeState(): Promise<{ conflicts: string[] } | null> {
+    return null;
+  }
+
+  async startMerge(_theirs: string, _author: GitAuthor): Promise<string> {
+    throw new Error("Conflict resolution is only available in terminal folders.");
+  }
+
+  async markResolved(_filepath: string): Promise<void> {
+    throw new Error("Conflict resolution is only available in terminal folders.");
+  }
+
+  async continueMerge(_author: GitAuthor): Promise<string> {
+    throw new Error("Conflict resolution is only available in terminal folders.");
+  }
+
+  async abortMerge(): Promise<void> {
+    throw new Error("Conflict resolution is only available in terminal folders.");
+  }
 }
 // Nas pastas do terminal, troca o isomorphic-git pelo Git real (ver nativeGit.ts).
 installNativeGit(GitRepo);
 
 // Toda operação que altera o repositório trava a troca de projeto (ver busy.ts).
 const MUTATIONS: (keyof GitRepo)[] = [
-  "initRepository", "checkoutBranch", "mergeInto", "cherryPickCommit", "rebaseOnto", "revertCommit",
+  "initRepository", "checkoutBranch", "mergeInto", "cherryPickCommit", "rebaseOnto", "revertCommit", "startMerge", "markResolved", "continueMerge", "abortMerge",
   "fastForward", "createBranch", "deleteBranch", "add", "addAll", "unstage", "remove",
   "discardChanges", "commit", "amend", "createTag", "deleteTag", "push", "pull",
   "setAuthor", "addRemote", "deleteRemote", "stashPush", "stashApply", "stashPop",

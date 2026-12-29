@@ -29,6 +29,8 @@ const CODES: Record<string, [number, number, number]> = {
   "??": [0, 2, 0], "A ": [0, 2, 2], AM: [0, 2, 3], AD: [0, 0, 3],
   "M ": [1, 2, 2], " M": [1, 2, 1], MM: [1, 2, 3],
   "D ": [1, 0, 0], " D": [1, 0, 1], MD: [1, 0, 3],
+  UU: [1, 2, 1], AA: [0, 2, 1], DU: [1, 2, 1], UD: [1, 2, 1],
+  AU: [0, 2, 1], UA: [0, 2, 1], DD: [1, 0, 1],
 };
 
 async function status(dir: string, filepath?: string): Promise<RawFileStatus[]> {
@@ -270,6 +272,49 @@ const native: Record<string, (dir: string, ...args: any[]) => Promise<unknown>> 
     await runOrAbort(dir, committer, "rebase", q(target));
     return forward ? "fast-forward" : "rebased";
   },
+  mergeState: async (dir) => {
+    const output = await sh(
+      dir,
+      "if git rev-parse -q --verify MERGE_HEAD >/dev/null; then echo MERGING; " +
+        "git -c core.quotePath=false diff --name-only --diff-filter=U; fi",
+    );
+    const [first, ...conflicts] = output.split("\n").filter(Boolean);
+    return first === "MERGING" ? { conflicts } : null;
+  },
+  // Como o mergeInto, mas com conflito o merge fica aberto.
+  startMerge: async (dir, theirs: string, a: GitAuthor) => {
+    if (await native.mergeState(dir)) throw new Error("A merge is already in progress.");
+    const dirty = await sh(dir, "git status --porcelain -uno");
+    if (dirty.trim()) throw new Error("Commit or stash your changes before merging.");
+    if (await isAncestor(dir, theirs, "HEAD")) return "up-to-date";
+    const forward = await isAncestor(dir, "HEAD", theirs);
+    const output = await sh(
+      dir,
+      `git ${identity(a)} merge -q --no-edit ${q(theirs)} >/dev/null 2>&1 || echo FALHOU`,
+    );
+    if (output.trim() !== "FALHOU") return forward ? "fast-forward" : "merged";
+    if (await native.mergeState(dir)) return "conflicts";
+    throw new Error("Git refused the merge. Nothing was changed.");
+  },
+  markResolved: async (dir, filepath: string) => {
+    const file = q(filepath);
+    const output = await sh(
+      dir,
+      `if [ -f ${file} ] && grep -qE '^(<<<<<<<|>>>>>>>)( |$)' -- ${file}; then echo MARKERS; ` +
+        `else git --literal-pathspecs add -A -- ${file}; fi`,
+    );
+    if (output.trim() === "MARKERS") {
+      throw new Error(`"${filepath}" still has conflict markers.`);
+    }
+  },
+  continueMerge: async (dir, a: GitAuthor) => {
+    const state = (await native.mergeState(dir)) as { conflicts: string[] } | null;
+    if (!state) throw new Error("No merge in progress.");
+    if (state.conflicts.length) throw new Error("Resolve all conflicts before continuing.");
+    await sh(dir, `git ${identity(a)} commit -q --no-edit --cleanup=strip`);
+    return native.readHeadOid(dir);
+  },
+  abortMerge: (dir) => sh(dir, "git merge --abort"),
   status: (dir) => status(dir),
   statusOne: async (dir, filepath: string) => (await status(dir, filepath))[0] ?? null,
   add: (dir, filepath: string) => sh(dir, `git add -A -- ${q(filepath)}`),
