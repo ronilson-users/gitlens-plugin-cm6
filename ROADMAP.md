@@ -32,11 +32,11 @@ Itens marcados já existem no código. Itens sem marca faltam ou ainda não fora
 - [x] Linha de WIP no topo do grafo
 - [x] Stage, unstage, discard e stash pelo 
 - [x] Linhas adicionadas e removidas
-- [ ] Comparar branches e commits pelo grafo
+- [x] Comparar branches e commits pelo grafo
 
 ### 3. Conflitos
 - [ ] Resolução manual de merge, cherry-pick e rebase
-- [ ] Resolução com IA
+
 
 ### 4. Busca e visualização
 - [ ] Filtros por data, arquivo e conteúdo
@@ -58,3 +58,4 @@ Itens marcados já existem no código. Itens sem marca faltam ou ainda não fora
 - [ ] Visual History e saúde do repositório
 - [ ] Limpeza de branches mergeadas
 - [ ] GitHub Merge Queue e monitoramento de agents
+- [ ] Resolução com IA

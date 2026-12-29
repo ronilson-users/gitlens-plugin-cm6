@@ -14,7 +14,7 @@ import { pullBranch } from "../../core/git/pullBranch";
 import { pushBranch } from "../../core/git/pushBranch";
 import { openFileMenu, type FileMenuItem } from "../fileMenu";
 import { getStatusSymbolAndColor } from "../StatusMap";
-import { ICON_BRANCH, ICON_COMMIT_NODE, ICON_COPY, ICON_HISTORY, ICON_MERGE, ICON_REFRESH, ICON_REMOTE } from "../icons";
+import { ICON_BRANCH, ICON_COMMIT_NODE, ICON_COMPARE, ICON_COPY, ICON_HISTORY, ICON_MERGE, ICON_REFRESH, ICON_REMOTE } from "../icons";
 import { notifyError, notifyInfo, notifyWarning } from "../notify";
 import { blockedByUnsaved } from "../unsavedGuard";
 import { commitUrl } from "./commitLink";
@@ -25,7 +25,7 @@ import { layoutGraph, sortCommits, type GraphRow } from "./graphLayout";
 
 export type GraphSource = Pick<GitRepo, "listBranches" | "log" | "changedFiles" | "fileVersions"> &
   Partial<Pick<GitRepo, "currentBranch" | "listTagTargets" | "upstream" | "syncState" | "listRemotes" |
-    "hasUncommittedChanges" | "checkoutBranch" | "getAuthor" | "mergeInto" | "cherryPickCommit" | "revertCommit" | "rebaseOnto" | "createBranch" | "status" |
+    "hasUncommittedChanges" | "checkoutBranch" | "getAuthor" | "mergeInto" | "cherryPickCommit" | "revertCommit" | "compare" | "compareVersions" | "rebaseOnto" | "createBranch" | "status" |
     "add" | "remove" | "unstage" | "discardChanges" | "stashPush" | "workingVersions" | "dir">>;
 
 /** Faz o checkout do commit; o botão fica desativado enquanto roda. */
@@ -531,6 +531,7 @@ async function openCommitMenu(
   rebase: Checkout | null,
   newBranch: Checkout | null,
   revert: Checkout | null,
+  compare: Checkout | null,
 ): Promise<void> {
   const remotes = await settle(() => repo.listRemotes?.(), []);
   const remote = remotes.find((r) => r.remote === "origin") ?? remotes[0];
@@ -543,6 +544,7 @@ async function openCommitMenu(
   if (cherryPick) add("Cherry-pick", ICON_COMMIT_NODE, () => void cherryPick(anchor));
   if (revert) add("Revert", ICON_HISTORY, () => void revert(anchor));
   if (rebase) add("Rebase", ICON_REFRESH, () => void rebase(anchor));
+  if (compare) add("Compare with current", ICON_COMPARE, () => void compare(anchor));
   add("Copy hash", ICON_COPY, () => void copy(oid, "Hash"));
   if (url) add("Copy link", ICON_REMOTE, () => void copy(url, "Link"));
   openFileMenu(anchor, items);
@@ -560,6 +562,7 @@ function renderDetails(
   rebase: Checkout | null,
   newBranch: Checkout | null,
   revert: Checkout | null,
+  compare: Checkout | null,
 ): HTMLElement {
   const { commit } = row;
   const panel = el("div", "display:flex;gap:6px;padding:0 8px;");
@@ -599,7 +602,7 @@ function renderDetails(
   more.setAttribute("aria-label", "More commit actions");
   more.addEventListener("click", (event) => {
     event.stopPropagation();
-    void openCommitMenu(more, repo, commit.oid, merge, cherryPick, rebase, newBranch, revert);
+    void openCommitMenu(more, repo, commit.oid, merge, cherryPick, rebase, newBranch, revert, compare);
   });
   actions.appendChild(more);
   box.append(
@@ -841,6 +844,48 @@ export function createCommitGraphView(container: HTMLElement) {
         };
       };
 
+      /** Painel no detalhe do commit: o que a branch atual tem de diferente dele. */
+      const compareOf = (oid: string): Checkout | null => {
+        if (!repo.compare || !repo.compareVersions || oid === headOid) return null;
+        const target = current ?? "HEAD";
+        return async (button) => {
+          const actions = button.parentElement!;
+          actions.parentElement?.querySelector("[data-compare]")?.remove();
+          const panel = el(
+            "div",
+            "margin-top:8px;padding:8px;border:1px solid rgba(128,128,128,0.4);border-radius:6px;",
+            "Comparing...",
+          );
+          panel.setAttribute("data-compare", "");
+          actions.after(panel);
+          try {
+            const result = await repo.compare!(oid, target);
+            const close = actionButton("Close");
+            close.addEventListener("click", () => panel.remove());
+            panel.replaceChildren(
+              el("div", "font-weight:bold;", `${oid.slice(0, 7)} → ${target}`),
+              el("div", "opacity:0.6;margin-bottom:6px;",
+                `${result.ahead.length} ahead · ${result.behind.length} behind · ${result.files.length} file(s)`),
+            );
+            const source = {
+              fileVersions: (_oid: string, path: string) =>
+                repo.compareVersions!(result.baseOid, result.targetOid, path),
+            } as unknown as GraphSource;
+            for (const changed of result.files.slice(0, 50)) {
+              panel.appendChild(renderFile(source, oid, changed));
+            }
+            if (result.files.length > 50) {
+              panel.appendChild(el("div", "opacity:0.6;", "Showing the first 50 files."));
+            }
+            panel.appendChild(close);
+          } catch (err) {
+            console.error("[CommitGraph] compare failed:", err);
+            panel.remove();
+            notifyError("Could not compare.");
+          }
+        };
+      };
+
       const newBranchOf = (oid: string): Checkout | null => {
         if (!repo.createBranch || !repo.checkoutBranch || !repo.hasUncommittedChanges) return null;
         return async (button) => {
@@ -949,7 +994,7 @@ export function createCommitGraphView(container: HTMLElement) {
             // O último span do título é a mensagem (antes vêm as branches).
             const title = line.lastElementChild?.firstElementChild?.lastElementChild;
             const truncated = !!title && title.scrollWidth > title.clientWidth;
-            details = renderDetails(row, width, repo, truncated, checkoutOf(oid), mergeOf(oid), cherryPickOf(row.commit), rebaseOf(oid), newBranchOf(oid), revertOf(row.commit));
+            details = renderDetails(row, width, repo, truncated, checkoutOf(oid), mergeOf(oid), cherryPickOf(row.commit), rebaseOf(oid), newBranchOf(oid), revertOf(row.commit), compareOf(oid));
             item.appendChild(details);
           }
         });
