@@ -10,16 +10,12 @@
 // do isomorphic-git documentada lá — não tem mais nada "confuso" a
 // validar, então o formulário de criação abaixo assume que funciona.
 
-
 import { Tile } from "./Tile";
 import { GitRepo, type TagInfo, type CommitInfo } from "../core/git/gitRepo";
 import { createLoading } from "./Loading";
+import { renderCommitEmpty, formatRelativeTime } from "./commitItem";
 import {
-  renderCommitEmpty,
-  formatRelativeTime,
-} from "./commitItem";
-import {
-  notifyError,
+  // notifyError,
   notifySuccess,
   notifyGitError,
   notifyWarning,
@@ -32,10 +28,7 @@ export interface TagsTileHandle {
   reload: () => Promise<void>;
 }
 
-  export function mountTagsTile(
-  tile: Tile,
-  repo: GitRepo,
-): TagsTileHandle {
+export function mountTagsTile(tile: Tile, repo: GitRepo): TagsTileHandle {
   const wrapper = document.createElement("div");
   wrapper.className = "gl-tags";
 
@@ -50,8 +43,8 @@ export interface TagsTileHandle {
   const newTagBtn = document.createElement("button");
   newTagBtn.type = "button";
   newTagBtn.className = "gl-tags-toolbar__btn";
-  newTagBtn.title = "Nova tag";
-  newTagBtn.setAttribute("aria-label", "Nova tag");
+  newTagBtn.title = "New tag";
+  newTagBtn.setAttribute("aria-label", "New tag");
   newTagBtn.innerHTML = ICON_PLUS;
   newTagBtn.setAttribute("aria-expanded", "false");
   newTagBtn.addEventListener("click", () => toggleForm());
@@ -70,8 +63,8 @@ export interface TagsTileHandle {
   const nameInput = document.createElement("input");
   nameInput.type = "text";
   nameInput.className = "gl-tags-form__name";
-  nameInput.placeholder = "Nome da tag (ex.: v1.0.0)";
-  nameInput.setAttribute("aria-label", "Nome da tag");
+  nameInput.placeholder = "Tag name (e.g. v1.0.0)";
+  nameInput.setAttribute("aria-label", "Tag name");
 
   const annotatedLabel = document.createElement("label");
   annotatedLabel.className = "gl-tags-form__checkbox";
@@ -80,15 +73,15 @@ export interface TagsTileHandle {
   annotatedCheckbox.type = "checkbox";
 
   const annotatedText = document.createElement("span");
-  annotatedText.textContent = "Anotada (com mensagem)";
+  annotatedText.textContent = "Annotated (with message)";
   annotatedLabel.append(annotatedCheckbox, annotatedText);
 
   const messageTextarea = document.createElement("textarea");
   messageTextarea.className = "gl-tags-form__message";
-  messageTextarea.placeholder = "Mensagem da tag...";
+  messageTextarea.placeholder = "Tag message...";
   messageTextarea.rows = 3;
   messageTextarea.hidden = true;
-  messageTextarea.setAttribute("aria-label", "Mensagem da tag");
+  messageTextarea.setAttribute("aria-label", "Tag message");
 
   annotatedCheckbox.addEventListener("change", () => {
     messageTextarea.hidden = !annotatedCheckbox.checked;
@@ -101,13 +94,13 @@ export interface TagsTileHandle {
   const cancelBtn = document.createElement("button");
   cancelBtn.type = "button";
   cancelBtn.className = "gl-btn gl-btn--secondary";
-  cancelBtn.textContent = "Cancelar";
+  cancelBtn.textContent = "Cancel";
   cancelBtn.addEventListener("click", () => closeForm());
 
   const createBtn = document.createElement("button");
   createBtn.type = "button";
   createBtn.className = "gl-btn gl-btn--primary";
-  createBtn.textContent = "Criar tag";
+  createBtn.textContent = "Create tag";
   createBtn.addEventListener("click", () => void createTag());
 
   formActions.append(cancelBtn, createBtn);
@@ -141,23 +134,23 @@ export interface TagsTileHandle {
   // Não substitui a validação do isomorphic-git, mas cobre os casos que
   // o usuário mais provavelmente vai digitar errado.
   function validateTagName(name: string): string | null {
-    if (!name) return "Escreva um nome pra tag.";
-    if (name === "@") return "Nome de tag inválido.";
-    if (name.startsWith("-")) return "Nome de tag não pode começar com \"-\".";
+    if (!name) return "Enter a tag name.";
+    if (name === "@") return "Invalid tag name.";
+    if (name.startsWith("-")) return 'Tag name cannot start with "-".';
     if (name.startsWith("/") || name.endsWith("/")) {
-      return "Nome de tag não pode começar nem terminar com \"/\".";
+      return 'Tag name cannot start or end with "/".';
     }
-    if (name.endsWith(".")) return "Nome de tag não pode terminar com \".\".";
-    if (name.includes("..")) return "Nome de tag não pode conter \"..\".";
-    if (name.includes("@{")) return "Nome de tag não pode conter \"@{\".";
-    if (/\s/.test(name)) return "Nome de tag não pode conter espaços.";
+    if (name.endsWith(".")) return 'Tag name cannot end with ".".';
+    if (name.includes("..")) return 'Tag name cannot contain "..".';
+    if (name.includes("@{")) return 'Tag name cannot contain "@{".';
+    if (/\s/.test(name)) return "Tag name cannot contain spaces.";
     if (/[~^:?*\\[\]]/.test(name)) {
-      return "Nome de tag inválido: sem ~ ^ : ? * [ ] \\ .";
+      return "Invalid tag name: no ~ ^ : ? * [ ] \\ .";
     }
     // Cada componente separado por "/" não pode terminar em ".lock".
     for (const part of name.split("/")) {
       if (part.endsWith(".lock")) {
-        return "Componente de nome não pode terminar com \".lock\".";
+        return 'Name component cannot end with ".lock".';
       }
     }
     return null;
@@ -177,7 +170,7 @@ export interface TagsTileHandle {
     const annotated = annotatedCheckbox.checked;
     const message = messageTextarea.value.trim();
     if (annotated && !message) {
-      notifyWarning("Tag anotada precisa de uma mensagem.");
+      notifyWarning("Annotated tag requires a message.");
       return;
     }
 
@@ -188,7 +181,7 @@ export interface TagsTileHandle {
       tagger = await repo.getAuthor();
       if (!tagger) {
         notifyWarning(
-          "Configure o autor (nome + email) antes de criar uma tag anotada.",
+          "Configure the author (name + email) before creating an annotated tag.",
         );
         return;
       }
@@ -196,7 +189,7 @@ export interface TagsTileHandle {
 
     creatingTag = true;
     createBtn.disabled = true;
-    createBtn.textContent = "Criando...";
+    createBtn.textContent = "Creating...";
     try {
       await repo.createTag({
         name,
@@ -204,17 +197,17 @@ export interface TagsTileHandle {
         message: annotated ? message : undefined,
         tagger: tagger ?? undefined,
       });
-      notifySuccess(`Tag "${name}" criada.`);
+      notifySuccess(`Tag "${name}" created.`);
       closeForm();
       await reload();
     } catch (err) {
       // FIX: o catch estava vazio — o usuário não recebia nenhum feedback.
-      console.error("[TagsTile] createTag falhou:", err);
-      notifyGitError(err, `Não foi possível criar a tag "${name}".`);
+      console.error("[TagsTile] createTag failed:", err);
+      notifyGitError(err, `Could not create tag "${name}".`);
     } finally {
       creatingTag = false;
       createBtn.disabled = false;
-      createBtn.textContent = "Criar tag";
+      createBtn.textContent = "Create tag";
     }
   }
 
@@ -232,7 +225,7 @@ export interface TagsTileHandle {
     const myToken = ++renderToken;
 
     listEl.innerHTML = "";
-    listEl.appendChild(createLoading("Carregando tags..."));
+    listEl.appendChild(createLoading("Loading tags..."));
 
     try {
       const tags = await repo.listTagTargets();
@@ -247,11 +240,13 @@ export interface TagsTileHandle {
       render(tags, commitsByOid);
     } catch (err) {
       if (myToken !== renderToken) return;
-      console.error("[TagsTile] listTags falhou:", err);
+      console.error("[TagsTile] listTags failed:", err);
       tile.setBadge(null);
-      countEl.textContent = "erro";
+      countEl.textContent = "error";
       listEl.innerHTML = "";
-      listEl.appendChild(renderCommitEmpty("Não foi possível carregar as tags."));
+      listEl.appendChild(
+        renderCommitEmpty("Could not load tags."),
+      );
     }
   }
 
@@ -260,13 +255,14 @@ export interface TagsTileHandle {
     commitsByOid: Map<string, CommitInfo>,
   ): void {
     listEl.innerHTML = "";
-    countEl.textContent = tags.length === 0
-      ? "nenhuma"
-      : `${tags.length} tag${tags.length > 1 ? "s" : ""}`;
+    countEl.textContent =
+      tags.length === 0
+        ? "none"
+        : `${tags.length} tag${tags.length > 1 ? "s" : ""}`;
     tile.setBadge(tags.length ? String(tags.length) : null);
 
     if (tags.length === 0) {
-      listEl.appendChild(renderCommitEmpty("Nenhuma tag neste repositório."));
+      listEl.appendChild(renderCommitEmpty("No tags in this repository."));
       return;
     }
 
@@ -313,7 +309,7 @@ export interface TagsTileHandle {
       meta.title = `${commit.author.name} <${commit.author.email}>\n${commit.message}`;
     } else {
       meta.textContent = tag.oid.slice(0, 7);
-      meta.title = "Commit alvo não pôde ser carregado";
+      meta.title = "Target commit could not be loaded";
     }
 
     body.append(name, meta);
@@ -321,8 +317,8 @@ export interface TagsTileHandle {
     const delBtn = document.createElement("button");
     delBtn.type = "button";
     delBtn.className = "gl-tags-item__action gl-tags-item__action--delete";
-    delBtn.title = `Deletar tag "${tag.name}"`;
-    delBtn.setAttribute("aria-label", `Deletar tag ${tag.name}`);
+    delBtn.title = `Delete tag "${tag.name}"`;
+    delBtn.setAttribute("aria-label", `Delete tag ${tag.name}`);
     delBtn.innerHTML = ICON_TRASH;
     delBtn.addEventListener("click", () => void handleDelete(tag, li, delBtn));
 
@@ -348,7 +344,7 @@ export interface TagsTileHandle {
     } catch (err) {
       li.classList.remove("gl-tags-item--busy");
       btn.disabled = false;
-      console.error("[TagsTile] deleteTag falhou:", err);
+      console.error("[TagsTile] deleteTag failed:", err);
       notifyGitError(err, `Could not delete "${tag.name}".`);
     }
   }
@@ -357,14 +353,14 @@ export interface TagsTileHandle {
   void reload();
 
   return {
-  unsubscribe: () => {
-    // Invalida qualquer reload() em voo. Sem isso, um listTags() do
-    // repo antigo que resolve após o teardown renderiza num DOM já
-    // desconectado e polui o console se cair no catch.
-    renderToken++;
-  },
-  reload,
-};
+    unsubscribe: () => {
+      // Invalida qualquer reload() em voo. Sem isso, um listTags() do
+      // repo antigo que resolve após o teardown renderiza num DOM já
+      // desconectado e polui o console se cair no catch.
+      renderToken++;
+    },
+    reload,
+  };
 }
 
 // ==========================================================
@@ -393,7 +389,7 @@ async function loadCommitsForTags(
         const [commit] = await repo.log({ ref: oid, depth: 1 });
         if (commit) result.set(oid, commit);
       } catch (err) {
-        console.warn(`[TagsTile] falha ao ler commit ${oid}:`, err);
+        console.warn(`[TagsTile] failed to read commit ${oid}:`, err);
       }
     }
   }
