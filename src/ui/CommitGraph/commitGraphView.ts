@@ -865,7 +865,7 @@ export function createCommitGraphView(container: HTMLElement) {
             panel.replaceChildren(
               el("div", "font-weight:bold;", `${oid.slice(0, 7)} → ${target}`),
               el("div", "opacity:0.6;margin-bottom:6px;",
-                `${result.ahead.length} ahead · ${result.behind.length} behind · ${result.files.length} file(s)`),
+                `${target}: ${result.ahead.length} ahead · ${result.behind.length} behind · ${result.files.length} file(s)`),
             );
             const source = {
               fileVersions: (_oid: string, path: string) =>
