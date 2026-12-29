@@ -47,13 +47,15 @@ async function status(dir: string, filepath?: string): Promise<RawFileStatus[]> 
     .map((line) => {
       const [head, workdir, stage] = CODES[line.slice(0, 2)] ?? [1, 2, 3];
       const x = line[0];
+      // Em conflito (U, AA, DD) nada está em stage.
+      const conflict = /^(U.|.U|AA|DD)$/.test(line.slice(0, 2));
       return {
         filepath: line.slice(3).replace(/^"|"$/g, ""),
         head,
         workdir,
         stage,
         key: `${head}-${workdir}-${stage}`,
-        staged: x !== " " && x !== "?",
+        staged: !conflict && x !== " " && x !== "?",
         unstaged: line[1] !== " ",
         isIgnored: false,
       };
@@ -317,7 +319,12 @@ const native: Record<string, (dir: string, ...args: any[]) => Promise<unknown>> 
   abortMerge: (dir) => sh(dir, "git merge --abort"),
   status: (dir) => status(dir),
   statusOne: async (dir, filepath: string) => (await status(dir, filepath))[0] ?? null,
-  add: (dir, filepath: string) => sh(dir, `git add -A -- ${q(filepath)}`),
+  add: async (dir, filepath: string) => {
+    // Em conflito, o stage confere os marcadores antes.
+    const unmerged = await sh(dir, `git --literal-pathspecs ls-files -u -- ${q(filepath)}`);
+    if (unmerged.trim()) return native.markResolved(dir, filepath);
+    return sh(dir, `git add -A -- ${q(filepath)}`);
+  },
   unstage: (dir, filepath: string) => sh(dir, `git reset -q -- ${q(filepath)}`),
   commit: async (dir, message: string, author: GitAuthor) => {
     const who = `-c user.name=${q(author.name)} -c user.email=${q(author.email)}`;

@@ -341,3 +341,18 @@ describe("merge com resolução manual", () => {
     expect(await repo.status()).toEqual([]);
   });
 });
+
+describe("stage durante conflito", () => {
+  it("recusa arquivo com marcadores", async () => {
+    await repo.createBranch("outra");
+    await commitFile("base.txt", "outra\n");
+    await repo.checkoutBranch("main");
+    await commitFile("base.txt", "main\n");
+    await repo.startMerge("outra", author);
+    expect(await repo.statusOne("base.txt")).toMatchObject({ staged: false, unstaged: true });
+    await expect(repo.add("base.txt")).rejects.toThrow("conflict markers");
+    write("base.txt", "ok\n");
+    await repo.add("base.txt");
+    expect(await repo.mergeState()).toEqual({ conflicts: [] });
+  });
+});
