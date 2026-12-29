@@ -1,0 +1,118 @@
+// ui/CommitGraph/mergePanel.ts
+//
+// "Merge in progress" box on top of the Commits Graph.
+
+import type { GitRepo } from "../../core/git/gitRepo";
+import pathUtil from "../../Fs/path";
+import { askConfirm } from "../confirmDialog";
+import { notifyError, notifyInfo, notifyWarning } from "../notify";
+import { blockedByUnsaved } from "../unsavedGuard";
+
+type MergeSource = Partial<
+  Pick<GitRepo, "dir" | "mergeState" | "markResolved" | "continueMerge" | "abortMerge" | "getAuthor">
+>;
+
+function openInEditor(dir: string, filepath: string): void {
+  try {
+    const uri = pathUtil.pathToUri(`${dir}/${filepath}`);
+    // Uma aba já aberta pode estar com o conteúdo de antes do merge: reabre.
+    const existing = editorManager.getFile(uri, "uri");
+    if (existing?.isUnsaved) {
+      editorManager.switchFile(existing.id);
+    } else {
+      existing?.remove(true);
+      acode.newEditorFile(filepath.split("/").pop()!, { uri, render: true });
+    }
+    // Fecha a página do grafo para o editor aparecer.
+    (acode.require("actionStack") as { pop(): void }).pop();
+  } catch (err) {
+    console.error("[mergePanel] open failed:", err);
+    notifyError("Could not open the file.");
+  }
+}
+
+function button(label: string, onClick: () => Promise<void>): HTMLButtonElement {
+  const node = document.createElement("button");
+  node.className = "gl-btn";
+  node.textContent = label;
+  node.addEventListener("click", async () => {
+    node.disabled = true;
+    try {
+      await onClick();
+    } catch (err) {
+      console.error(`[mergePanel] ${label} failed:`, err);
+      notifyError((err as Error).message);
+    } finally {
+      node.disabled = false;
+    }
+  });
+  return node;
+}
+
+export async function showMergePanel(
+  repo: MergeSource,
+  box: HTMLElement,
+  reload: () => void,
+): Promise<void> {
+  if (!repo.mergeState || !repo.dir) return;
+  let state: { conflicts: string[] } | null;
+  try {
+    state = await repo.mergeState();
+  } catch (err) {
+    console.error("[mergePanel] state failed:", err);
+    return;
+  }
+  if (!state) return;
+  const dir = repo.dir;
+
+  const panel = document.createElement("div");
+  panel.style.cssText = "margin:8px 12px;padding:8px;border:1px solid #f0a030;border-radius:6px;";
+  const title = document.createElement("div");
+  title.style.cssText = "font-weight:bold;margin-bottom:6px;";
+  title.textContent = state.conflicts.length
+    ? `Merge in progress: ${state.conflicts.length} conflict(s)`
+    : "Merge in progress: all conflicts resolved";
+  panel.appendChild(title);
+
+  for (const filepath of state.conflicts) {
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:8px;align-items:center;margin-bottom:6px;";
+    const name = button(filepath, async () => openInEditor(dir, filepath));
+    name.style.cssText = "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left;";
+    row.append(
+      name,
+      button("Mark as resolved", async () => {
+        if (blockedByUnsaved(dir)) return;
+        await repo.markResolved!(filepath);
+        reload();
+      }),
+    );
+    panel.appendChild(row);
+  }
+
+  const actions = document.createElement("div");
+  actions.style.cssText = "display:flex;gap:8px;";
+  if (!state.conflicts.length) {
+    actions.appendChild(
+      button("Continue merge", async () => {
+        if (blockedByUnsaved(dir)) return;
+        const author = await repo.getAuthor!();
+        if (!author) return void notifyWarning("Configure the author before continuing.");
+        await repo.continueMerge!(author);
+        notifyInfo("Merge completed.");
+        reload();
+      }),
+    );
+  }
+  actions.appendChild(
+    button("Abort merge", async () => {
+      const question = "Abort the merge? Conflict resolutions will be lost.";
+      if (!(await askConfirm("Abort merge", question))) return;
+      await repo.abortMerge!();
+      notifyInfo("Merge aborted.");
+      reload();
+    }),
+  );
+  panel.appendChild(actions);
+  box.replaceChildren(panel);
+}
