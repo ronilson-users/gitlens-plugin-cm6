@@ -88,7 +88,7 @@ function isTokenKey(key: string): key is TokenKey {
   return TOKEN_KEYS.has(key as TokenKey);
 }
 
-class GitlensPlugin {
+class GitScopeLens {
   baseUrl = "";
   sidebarAppId = plugin.id;
   iconClass = "Gitlens_Acode";
@@ -161,13 +161,13 @@ class GitlensPlugin {
   private registerCommands(): void {
     this.commitsGraphPage = createCommitsGraphPage(() => this.getActiveRepo());
 
-    /** WARING NOTE
+    /** NOTE WARING
      *  Avaliar  atalho conflito com outros plugin
      */
     const commands = acode.require("commands") as unknown as Commands;
     commands.addCommand({
       name: GITLENS_OPEN_PAGE_COMMAND,
-      description: "GitLens: Open Commits Graph",
+      description: "Git Scope Lens: Open Commits Graph",
       bindKey: { win: "Ctrl-Alt-G", mac: "Command-Alt-G" },
       exec: () => {
         this.commitsGraphPage?.open();
@@ -177,7 +177,7 @@ class GitlensPlugin {
     // em registerCommands():
     commands.addCommand({
       name: "gitlens.toggleBlame",
-      description: "GitLens: Toggle Blame",
+      description: "Git Scope Lens: Toggle Blame",
       bindKey: { win: "Ctrl-Alt-B" },
       exec: () => {
         const on = this.blame.toggle();
@@ -188,7 +188,7 @@ class GitlensPlugin {
     });
     commands.addCommand({
       name: "gitlens.blameNext",
-      description: "GitLens: Next Blame Block",
+      description: "Git Scope Lens: Next Blame Block",
       //  BUG  atalho nao estava funcionando
       //    bindKey: { win: "Ctrl-Alt-J" },
       exec: () => {
@@ -198,7 +198,7 @@ class GitlensPlugin {
     });
     commands.addCommand({
       name: "gitlens.blameDiagnose",
-      description: "GitLens: Blame Diagnose",
+      description: "Git Scope Lens: Blame Diagnose",
       exec: () => {
         window.toast?.(this.blame.diagnose(), 6000);
         return true;
@@ -206,7 +206,7 @@ class GitlensPlugin {
     });
     commands.addCommand({
       name: "gitlens.blamePrev",
-      description: "GitLens: Previous Blame Block",
+      description: "Git Scope Lens: Previous Blame Block",
       //  BUG  atalho nao estav funcionando
       // FIXME deixar sem atalho
       bindKey: { win: "Ctrl-Alt-K" },
@@ -217,7 +217,7 @@ class GitlensPlugin {
     });
     commands.addCommand({
       name: "gitlens.toggleChangeMarks",
-      description: "GitLens: Toggle Change Marks",
+      description: "Git Scope Lens: Toggle Change Marks",
       exec: () => {
         const on = this.changeMarks.toggle();
         settingsStore.set("changeMarks", on);
@@ -230,7 +230,7 @@ class GitlensPlugin {
     });
     commands.addCommand({
       name: "gitlens.changeNext",
-      description: "GitLens: Next Change",
+      description: "Git Scope Lens: Next Change",
       bindKey: { win: "Ctrl-Alt-N" },
       exec: () => {
         this.changeMarks.jump(1);
@@ -239,7 +239,7 @@ class GitlensPlugin {
     });
     commands.addCommand({
       name: "gitlens.changePrev",
-      description: "GitLens: Previous Change",
+      description: "Git Scope Lens: Previous Change",
       bindKey: { win: "Ctrl-Alt-P" },
       exec: () => {
         this.changeMarks.jump(-1);
@@ -248,7 +248,7 @@ class GitlensPlugin {
     });
     commands.addCommand({
       name: "gitlens.changeToggleBase",
-      description: "GitLens: Change Marks — compare with index / HEAD",
+      description: "Git Scope Lens: Change Marks — compare with index / HEAD",
       exec: () => {
         this.changeMarks.toggleBase();
         return true;
@@ -258,7 +258,7 @@ class GitlensPlugin {
     // Trocar branch via Palette (Ctrl+Shift+P do próprio Acode — sem bindKey)
     this.cleanupCheckoutCommand = registerPaletteCommand({
       name: "gitlens.checkoutBranch",
-      description: "GitLens: Switch branches",
+      description: "Git Scope Lens: Switch branches",
       placeholder: "Select the branch...",
       getItems: async () => {
         const repo = this.getActiveRepo();
@@ -503,21 +503,21 @@ class GitlensPlugin {
 }
 
 if (window.acode) {
-  const acodePlugin = new GitlensPlugin();
+  const acodePlugin = new GitScopeLens();
 
   acode.setPluginInit(
-  plugin.id,
-  async (baseUrl, $page, options) => {
-    const { cacheFileUrl, cacheFile, ctx } = options as typeof options & {
-      ctx?: SecretStore;
-    };
-    setSecretStore(ctx);
-    void migrateTokens();
-    acodePlugin.baseUrl = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
-    await acodePlugin.init($page, cacheFile, cacheFileUrl);
-  },
-  acodePlugin.setting,
-);
+    plugin.id,
+    async (baseUrl, $page, options) => {
+      const { cacheFileUrl, cacheFile, ctx } = options as typeof options & {
+        ctx?: SecretStore;
+      };
+      setSecretStore(ctx);
+      void migrateTokens();
+      acodePlugin.baseUrl = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+      await acodePlugin.init($page, cacheFile, cacheFileUrl);
+    },
+    acodePlugin.setting,
+  );
 
   acode.setPluginUnmount(plugin.id, () => {
     void acodePlugin.destroy();
