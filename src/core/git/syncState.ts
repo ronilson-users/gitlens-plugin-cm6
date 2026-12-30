@@ -3,6 +3,14 @@
 // Branch atual e quanto ela está à frente/atrás do upstream (somente
 // leitura, sem fetch). Ver docs/plano-statusbar.md.
 
+/**
+ * TODO 
+ * CLAUDE  TEXTOS PARA O USUáRIO DEIXAR EM INGLÊS
+ *
+ *  LIMIT  [ cabe ter uma config para que o usuario possa aumentar ou diminuir deixando claro que interfere no desempenho ]
+ */
+
+
 /** Máximo de commits contados de cada lado. */
 const LIMIT = 200;
 /** Teto de leituras, para o histórico em comum não virar milhares de IPCs. */
@@ -85,7 +93,7 @@ export async function readSyncState(source: SyncSource): Promise<SyncState> {
   try {
     return { ...state, sync: await readSync(source, branch, head) };
   } catch (err) {
-    console.warn("[GitLens] syncState:", err);
+    console.warn("[Git Scope Lens] syncState:", err);
     return { ...state, sync: null };
   }
 }
@@ -102,7 +110,7 @@ async function readSync(
     const upstream = await source.resolveRef(tracked.ref);
     return await countAheadBehind(source, head, upstream);
   } catch (err) {
-    console.warn("[GitLens] syncState: upstream ilegível:", err);
+    console.warn("[Git Scope Lens] syncState: upstream ilegível:", err);
     return { kind: "unknown" };
   }
 }

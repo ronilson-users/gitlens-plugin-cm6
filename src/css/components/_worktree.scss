@@ -13,7 +13,8 @@
 }
 
 .gl-worktree__name {
-  color: var(--text-primary);
+  // color: var(--text-primary);
+  color: #287ea5;
   font-weight: var(--font-weight-semibold);
 }
 
@@ -21,14 +22,154 @@
   margin-left: 6px;
   color: var(--accent-color);
   font-weight: var(--font-weight-normal);
+  
 }
 
 .gl-worktree__meta,
 .gl-worktree__hint {
-  color: var(--text-secondary);
+  // color: var(--text-secondary);
+  color: #9b9fa1;
   overflow-wrap: anywhere;
 }
 
 .gl-worktree__hint {
   padding: 6px 2px;
 }
+
+///  depois 
+.gl-worktree {
+  font-family: var(--vscode-font-family, system-ui, sans-serif);
+  font-size: 13px;
+  color: #cccccc;
+}
+
+/* Section header */
+.gl-worktree__header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 11px;
+  color: #bbbbbb;
+}
+
+.gl-worktree__title { flex: 0 1 auto; }
+
+.gl-worktree__actions {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+
+.gl-worktree__action {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 4px;
+  opacity: 0.85;
+}
+.gl-worktree__action:hover {
+  background: rgba(255, 255, 255, 0.08);
+  opacity: 1;
+}
+
+.gl-worktree[data-collapsed="true"] .gl-worktree__section-chevron {
+  transform: rotate(-90deg);
+}
+.gl-worktree__section-chevron { transition: transform 120ms ease; }
+
+/* List */
+.gl-worktree__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.gl-worktree__item { padding: 1px 8px; }
+
+.gl-worktree__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  cursor: pointer;
+  border-radius: 4px;
+  padding: 0 4px;
+}
+.gl-worktree__row:hover { background: rgba(255, 255, 255, 0.06); }
+.gl-worktree__row:focus-visible {
+  outline: 1px solid #3794ff;
+  outline-offset: -1px;
+}
+
+/* Chevron */
+.gl-worktree__chevron {
+  width: 12px;
+  text-align: center;
+  opacity: 0.7;
+  transition: transform 120ms ease;
+}
+.gl-worktree__item[data-expanded="true"] .gl-worktree__chevron {
+  transform: rotate(90deg);
+}
+
+/* Icon + name */
+.gl-worktree__icon {
+  width: 14px;
+  text-align: center;
+  opacity: 0.9;
+}
+.gl-worktree__name {
+  color: #d4d4d4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gl-worktree__item[data-active="true"] .gl-worktree__name {
+  color: #ffffff;
+}
+
+/* Sync */
+.gl-worktree__sync {
+  margin-left: auto;
+  color: #8b8b8b;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Details (collapsed by default) */
+.gl-worktree__details {
+  display: none;
+  padding: 2px 0 4px 22px;
+  color: #8b8b8b;
+  font-size: 12px;
+  word-break: break-all;
+}
+.gl-worktree__item[data-expanded="true"] .gl-worktree__details {
+  display: block;
+}
+
+/* Hint + copyable command */
+.gl-worktree__hint {
+  padding: 8px 10px;
+  color: #8b8b8b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.gl-worktree__command {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #3794ff;
+  font-family: var(--vscode-editor-font-family, monospace);
+  cursor: pointer;
+}
+.gl-worktree__command:hover { background: rgba(55, 148, 255, 0.18); }

@@ -354,6 +354,7 @@ export function mountStashesTile(tile: Tile, repo: GitRepo): StashesTileHandle {
       );
       notifySuccess("Stash discarded.");
       await reload();
+      
     } catch (err) {
       li.classList.remove("gl-tags-item--busy");
       btn.disabled = false;
@@ -364,8 +365,13 @@ export function mountStashesTile(tile: Tile, repo: GitRepo): StashesTileHandle {
 
   void reload();
 
+  // Stash criado fora desta tile (linha de WIP do grafo).
+  const onStashChanged = () => void reload();
+  document.addEventListener("gl:stash-changed", onStashChanged);
+
 return {
   unsubscribe: () => {
+    document.removeEventListener("gl:stash-changed", onStashChanged);
     // Invalida qualquer reload() em voo (mesmo padrão de
     // FileHistoryTile/TagsTile/RemoteTile/CommitsTile/BranchTile).
     renderToken++;

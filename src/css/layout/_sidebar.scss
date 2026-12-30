@@ -30,3 +30,94 @@
 }
 
 
+.gl-repos {
+  font-family: var(--vscode-font-family, system-ui, sans-serif);
+  font-size: 13px;
+  color: #cccccc;
+}
+
+.gl-repos__header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 11px;
+  color: #bbbbbb;
+}
+
+.gl-repos__icon {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.85;
+}
+.gl-repos__icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.gl-repos__icon--header {
+  color: #3794ff; /* azul da referência */
+}
+
+.gl-repos__title {
+  flex: 1 1 auto;
+}
+
+.gl-repos__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.gl-repos__item {
+  padding: 1px 8px;
+}
+
+.gl-repos__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  background: transparent;
+  color: #d4d4d4;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.gl-repos__row:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.gl-repos__row:focus-visible {
+  outline: 1px solid #3794ff;
+  outline-offset: -1px;
+}
+
+.gl-repos__item[data-active="true"] .gl-repos__row {
+  color: #ffffff;
+  font-weight: 600;
+}
+.gl-repos__item[data-active="true"] .gl-repos__icon {
+  color: #3ccb7f; /* verde de ativo, como a bolinha anterior */
+}
+
+.gl-repos__name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gl-repos__hint {
+  padding: 8px 10px;
+  color: #8b8b8b;
+  font-size: 12px;
+}
+
+

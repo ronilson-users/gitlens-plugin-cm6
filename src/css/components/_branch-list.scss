@@ -61,6 +61,16 @@
   gap: 2px;
 }
 
+.gl-branch-item__more {
+  flex: none;
+  margin-left: auto;
+  min-width: var(--touch-target);
+  align-self: stretch;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+}
+
 .gl-branch-list--busy {
   opacity: 0.6;
   pointer-events: none;
@@ -137,3 +147,94 @@
   gap: 10px;
   padding: 4px 0;
 }
+
+
+// teste
+
+.gl-branch-section {
+  font-family: var(--vscode-font-family, system-ui, sans-serif);
+  font-size: 13px;
+  color: #cccccc;
+}
+
+.gl-branch-section__header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 11px;
+  color: #bbbbbb;
+}
+.gl-branch-section__icon { color: #3794ff; }
+.gl-branch-section__icon svg { width: 14px; height: 14px; }
+
+.gl-branch-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.gl-branch-item { padding: 1px 8px; }
+
+.gl-branch-item__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.gl-branch-item__row:hover { background: rgba(255, 255, 255, 0.06); }
+.gl-branch-item__row:focus-visible {
+  outline: 1px solid #3794ff;
+  outline-offset: -1px;
+}
+
+.gl-branch-item__chevron {
+  width: 12px;
+  text-align: center;
+  opacity: 0.7;
+}
+.gl-branch-item__chevron svg { width: 12px; height: 12px; }
+
+.gl-branch-item__icon {
+  width: 14px;
+  text-align: center;
+  opacity: 0.9;
+}
+.gl-branch-item__icon svg { width: 14px; height: 14px; }
+
+.gl-branch-item__label {
+  color: #d4d4d4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gl-branch-item[data-active="true"] .gl-branch-item__label {
+  color: #ffffff;
+  font-weight: 600;
+}
+.gl-branch-item[data-active="true"] .gl-branch-item__icon {
+  color: #3ccb7f;
+}
+
+.gl-branch-item__more {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.7;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+.gl-branch-item__more:hover {
+  background: rgba(255, 255, 255, 0.08);
+  opacity: 1;
+}
+
+.gl-branch-list--busy { opacity: 0.6; pointer-events: none; }

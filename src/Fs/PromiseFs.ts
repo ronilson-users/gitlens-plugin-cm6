@@ -202,6 +202,8 @@ function convertAcodeToGitStat(acodeStat: FileSystem.AcodeStat): FileSystem.Stat
  * em um objeto Error de verdade, pra podermos anexar propriedades
  * (como `.caller`) sem estourar "Cannot create property 'x' on string".
  */
+
+ // WARING  normalizeError  esta definida e nao esta sendo utilizada
 function normalizeError(err: unknown, caller: string): Error & { caller?: string; raw?: unknown } {
   const e: Error & { caller?: string; raw?: unknown } =
     err instanceof Error ? err : new Error(String(err));
@@ -243,6 +245,9 @@ export class PromiseFs implements FileSystem.FsClientPromise {
   ) {
     return async (...args: any[]): Promise<T> => {
       const rawArgs = args;
+      
+       // WARING  rawArgs esta definida e nao esta sendo utilizada
+
       args = paramCleaner(...args);
       try {
         const result = await fn.apply(this, args);
@@ -342,8 +347,24 @@ export class PromiseFs implements FileSystem.FsClientPromise {
       await fileSystem(uri).writeFile(exact);
       debugLog(`[PromiseFs.writeFile] sucesso`);
     } catch (err) {
+      // O SAF às vezes acusa erro num objeto do Git que já está gravado.
+      if (await this.isSameGitObject(path, uri, data as Uint8Array)) {
+        debugLog(`[PromiseFs.writeFile] objeto já gravado, erro ignorado: ${path}`);
+        return;
+      }
       console.error(`[PromiseFs.writeFile] falhou para uri="${uri}":`, err);
       throw err;
+    }
+  }
+
+  // Só ignora se o arquivo tiver exatamente os bytes que seriam gravados.
+  private async isSameGitObject(path: string, uri: string, data: Uint8Array): Promise<boolean> {
+    if (!/\/\.git\/objects\/[0-9a-f]{2}\/[0-9a-f]{38}$/.test(path)) return false;
+    try {
+      const saved = new Uint8Array(await fileSystem(uri).readFile());
+      return saved.length === data.length && saved.every((byte, i) => byte === data[i]);
+    } catch {
+      return false;
     }
   }
 
@@ -537,7 +558,7 @@ export class PromiseFs implements FileSystem.FsClientPromise {
       debugLog(`[PromiseFs.createFile] sucesso, result=`, result);
       return result;
     } catch (err) {
-      console.error(`[PromiseFs.createFile] falhou em dirnameUri="${dirnameUri}" filename="${filename}":`, err);
+      debugLog(`[PromiseFs.createFile] falhou em dirnameUri="${dirnameUri}" filename="${filename}":`, err);
       throw err;
     }
   }

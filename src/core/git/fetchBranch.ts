@@ -5,6 +5,7 @@
 
 import * as git from "isomorphic-git";
 import { loadToken } from "../../utils/tokenStore";
+import { track } from "./busy";
 import type { GitRepo } from "./gitRepo";
 import { createNativeHttp } from "./nativeHttp";
 import { authFor, httpsHost } from "./remoteAuth";
@@ -16,7 +17,7 @@ export async function exclusive<T>(run: () => Promise<T>): Promise<T> {
   if (running) throw new Error("A network operation is already running.");
   running = true;
   try {
-    return await run();
+    return await track(run);
   } finally {
     running = false;
   }

@@ -3,6 +3,7 @@
 // Pull só fast-forward: fetch e avanço da branch atual.
 // Ver docs/plano-fetch-pull-push.md.
 
+import { unsavedFiles } from "../../ui/unsavedGuard";
 import { fetchBranch } from "./fetchBranch";
 import type { GitRepo } from "./gitRepo";
 
@@ -21,11 +22,15 @@ export async function pullBranch(repo: GitRepo): Promise<number> {
   }
   if (sync.behind === 0) return 0;
   if (sync.ahead > 0) {
-    throw new Error("The branches have diverged. Resolve the merge in the terminal.");
+    throw new Error("The branches have diverged. Use Merge or Rebase in the Commits Graph.");
   }
 
   const upstream = await repo.upstream();
   const [latest] = await repo.log({ ref: upstream!.ref, depth: 1 });
+  // Aqui, e não antes da rede: dá para editar um arquivo enquanto o fetch roda.
+  if (unsavedFiles(repo.dir).length) {
+    throw new Error("There are unsaved files. Save them and pull again.");
+  }
   await repo.fastForward(latest.oid);
   return sync.behind;
 }

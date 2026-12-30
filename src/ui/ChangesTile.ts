@@ -55,6 +55,8 @@ import { openFileMenu, closeFileMenu, type FileMenuItem } from "./fileMenu";
 import { askConfirm } from "./confirmDialog";
 import pathUtil from "../Fs/path";
 import { setOpenIntent } from "../core/diffmarks/openIntent";
+import { openDiffTab } from "./diffView";
+import { ICON_ARROW_DOWN, ICON_COPY, ICON_FILE, ICON_PLUS, ICON_DIFF, ICON_TRASH } from "./icons";
 
 export interface ChangesTilesHandle {
   unsubscribe: () => void;
@@ -211,8 +213,8 @@ export function mountChangesTiles(
         ? null
         : () => [
             mode === "unstaged"
-              ? { label: "Stage all", run: () => void moveAll("unstaged") }
-              : { label: "Unstage all", run: () => void moveAll("staged") },
+              ? { label: "Stage all", icon: ICON_PLUS, run: () => void moveAll("unstaged") }
+              : { label: "Unstage all", icon: ICON_ARROW_DOWN, run: () => void moveAll("staged") },
           ],
     );
     tile.setBadge(count ? String(count) : null);
@@ -554,17 +556,24 @@ const reloadOne = async (filepath: string): Promise<void> => {
     mode: "unstaged" | "staged",
     item: HTMLElement,
   ): FileMenuItem[] {
-    const open = { label: "Open", run: () => void openChangedFile(repo, row, mode) };
-    const copy = { label: "Copy path", run: () => void copyPath(row.filepath) };
+    const open = { label: "Open", icon: ICON_FILE, run: () => void openChangedFile(repo, row, mode) };
+    const diff = {
+      label: "Show diff",
+      icon: ICON_DIFF,
+      run: () => void openDiffTab(row.filepath, () => repo.workingVersions(row.filepath)),
+    };
+    const copy = { label: "Copy path", icon: ICON_COPY, run: () => void copyPath(row.filepath) };
     if (mode === "staged") {
-      return [open, { label: "Unstage", run: () => void unstage(row, item) }, copy];
+      const undo = { label: "Unstage", icon: ICON_ARROW_DOWN, run: () => void unstage(row, item) };
+      return [open, diff, undo, copy];
     }
     return [
       open,
-      { label: "Stage", run: () => void stage(row, item) },
+      diff,
+      { label: "Stage", icon: ICON_PLUS, run: () => void stage(row, item) },
       copy,
       // Por último: apaga o trabalho (discard() pede confirmação).
-      { label: "Discard changes", run: () => void discard(row, item) },
+      { label: "Discard changes", icon: ICON_TRASH, run: () => void discard(row, item) },
     ];
   }
 

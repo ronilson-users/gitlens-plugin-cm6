@@ -190,6 +190,33 @@ export const ICON_LINE_HISTORY = svg(`
   <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
 `);
 
+
+// ============================================================================
+// REPOSITÓRIOS / WORKTREE
+// ============================================================================
+
+export const ICON_REPO = svg(`
+  <path d="M4 4h6l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>
+`);
+
+export const ICON_WORKTREE = svg(`
+  <circle cx="6" cy="6" r="2.5"/>
+  <circle cx="6" cy="18" r="2.5"/>
+  <circle cx="18" cy="8" r="2.5"/>
+  <path d="M6 8.5v7"/>
+  <path d="M18 10.5c0 4-4 5-8.5 5"/>
+`);
+
+export const ICON_CHECK = svg(`
+  <polyline points="20 6 9 17 4 12"/>
+`);
+
+export const ICON_MORE = svg(`
+  <circle cx="5" cy="12" r="1.5"/>
+  <circle cx="12" cy="12" r="1.5"/>
+  <circle cx="19" cy="12" r="1.5"/>
+`);
+
 // ============================================================================
 // NAVEGAÇÃO
 // ============================================================================
@@ -242,6 +269,25 @@ export const ICON_FILE_HISTORY = svg(`
 `);
 
 // ============================================================================
+// DIFF / COMPARE
+// ============================================================================
+
+export const ICON_DIFF = svg(`
+  <path d="M4 4h6v16H4z"/>
+  <path d="M14 4h6v16h-6z"/>
+  <line x1="16" y1="8" x2="18" y2="8"/>
+  <line x1="16" y1="12" x2="18" y2="12"/>
+  <line x1="16" y1="16" x2="18" y2="16"/>
+`);
+
+export const ICON_COMPARE = svg(`
+  <path d="M12 3v18"/>
+  <path d="M7 8 3 12l4 4"/>
+  <path d="M17 8l4 4-4 4"/>
+  <line x1="3" y1="12" x2="21" y2="12"/>
+`);
+
+// ============================================================================
 // TYPES & UTILITY FUNCTIONS
 // ============================================================================
 
@@ -276,8 +322,13 @@ export type IconName =
   | "commit-merge"
   | "focus"
   | "file-history" // Novos
-  | "start-guide"; // Novos
-
+  | "start-guide" // Novos
+  | "repo"
+  | "worktree"
+  | "check"
+  | "more"
+  | "diff"
+  | "compare";
 
 
 export const ICONS: Record<IconName, string> = {
@@ -288,6 +339,10 @@ export const ICONS: Record<IconName, string> = {
   cloud: ICON_CLOUD,
   author: ICON_AUTHOR,
   tag: ICON_TAG,
+  repo: ICON_REPO,
+  worktree: ICON_WORKTREE,
+  check: ICON_CHECK,
+  more: ICON_MORE,
   stash: ICON_STASH,
   merge: ICON_MERGE,
   "pull-request": ICON_PULL_REQUEST,
@@ -312,6 +367,8 @@ export const ICONS: Record<IconName, string> = {
   focus: ICON_FOCUS,
   "file-history": ICON_FILE_HISTORY,
   "start-guide": ICON_START_GUIDE,
+  diff: ICON_DIFF,
+  compare: ICON_COMPARE,
 };
 
 export const getIcon = (name: IconName): string | undefined => ICONS[name];

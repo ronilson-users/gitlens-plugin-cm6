@@ -1,4 +1,10 @@
 // ui/Sidebar.ts
+
+/**
+ * TODO 
+ * CLAUDE  TEXTOS PARA O USUáRIO DEIXAR EM INGLÊS
+ *
+ */
 import { RepoWatcher, RepoState } from "../core/watchers/RepoWatcher";
 import { HeadWatcher } from "../core/watchers/HeadWatcher";
 import { ActiveFileWatcher } from "../core/watchers/ActiveFileWatcher";
@@ -20,7 +26,10 @@ import { mountStashesTile } from "./StashesTile";
 import { mountStartGuideTile } from "./StartGuideTile";
 import { mountWorktreeTile } from "./WorktreeTile";
 import { mountContributorsTile } from "./ContributorsTile";
-
+import { mountRepositoriesTile } from "./RepositoriesTile";
+import { getActiveFolder } from "../core/watchers/activeFolder";
+import { mountSearchCompareTile } from "./SearchCompareTile";
+  
 import {
   ICON_START_GUIDE,
   ICON_BRANCH,
@@ -35,9 +44,11 @@ import {
   ICON_WARNING,
   ICON_REMOTE,
   ICON_FILE_HISTORY,
-  ICON_COMMIT_MERGE,
-  ICON_MERGE,
-  ICON_SEARCH
+  // ICON_COMMIT_MERGE,
+  // ICON_MERGE,
+  // ICON_SEARCH,
+  ICON_WORKTREE,
+  ICON_COMPARE, 
   // os proximos
 } from "./icons";
 
@@ -195,6 +206,26 @@ export class Sidebar {
         this.contentEl.appendChild(this.renderReady(state.dir));
         break;
     }
+
+    // Sem isso, escolher uma pasta sem Git deixaria o usuário preso nela.
+    if (
+      (state.status === "not-a-repo" || state.status === "linked-worktree") &&
+      (window.addedFolder?.length ?? 0) > 1
+    ) {
+      this.contentEl.prepend(this.createRepositoriesTile(true));
+    }
+  }
+
+  private createRepositoriesTile(open = false): HTMLElement {
+    const tile = new Tile({
+      title: "Repositories",
+      defaultOpen: open,
+      icon: ICON_FOLDER,
+      accentColor: "var(--accent-color)",
+      highlightOpen: true,
+    });
+    this.cleanups.push(mountRepositoriesTile(tile).unsubscribe);
+    return tile.element;
   }
 
   private renderMessage(
@@ -221,27 +252,6 @@ export class Sidebar {
     return el;
   }
 
-//   private renderNotARepo(dir: string): HTMLElement {
-//     const wrapper = document.createElement("div");
-//     wrapper.className = "gl-not-a-repo";
-
-//     wrapper.appendChild(
-//       this.renderMessage(
-//         "The current directory is not a Git repository.",
-//         "warning",
-//         ICON_WARNING,
-//       ),
-//     );
-
-// const button = document.createElement("button");
-//  button.type = "button";
-//  button.className = "gl-btn gl-btn--secondary";
-//  button.textContent = "Initialize repository";
-//  button.addEventListener("click", () => this.handleInit(dir, button));
-//  wrapper.appendChild(button);
-//  return wrapper;
-//   }
-
 private renderNotARepo(dir: string): HTMLElement {
   const wrapper = document.createElement("div");
   wrapper.className = "gl-not-a-repo";
@@ -249,31 +259,16 @@ private renderNotARepo(dir: string): HTMLElement {
   // 1. Ícone grande de merge no topo (novo)
   const icon = document.createElement("div");
   icon.className = "gl-not-a-repo__icon";
-  icon.innerHTML = ICON_BRANCH; // seu SVG de merge/branch
+  icon.innerHTML = ICON_WORKTREE; // seu SVG de merge/branch
   wrapper.appendChild(icon);
-
-  // 2. Mensagem (mantida)
-  // wrapper.appendChild(
-  //   this.renderMessage(
-  //     "The folder currently open doesn't have a Git repository.",
-  //     "warning",
-  //     ICON_WARNING,
-  //   ),
-  // );
-
 
   // 3. Botão "Inicializar repositório" (mantido)
   const button = document.createElement("button");
   button.type = "button";
   button.className = "gl-btn gl-btn--secondary";
-  button.textContent = "Inicializar repositório";
+  button.textContent = "Initialize Repository";
   button.addEventListener("click", () => this.handleInit(dir, button));
   wrapper.appendChild(button);
-
-  //  TODO  ver depois aqui
-
-  // 4. Botão "Clonar repositório" já existe em outro lugar — NÃO recriar aqui
-  // (se ele for renderizado depois, apenas garanta que o wrapper tenha o layout em coluna)
 
   return wrapper;
 }
@@ -320,10 +315,15 @@ private renderNotARepo(dir: string): HTMLElement {
       const mine = ++token;
       try {
         const state = await readSyncState(source);
-        if (!disposed && mine === token) bar?.showSync(state);
+        if (disposed || mine !== token) return;
+        // Com várias pastas, o nome do projeto evita push no lugar errado.
+        const project =
+          (window.addedFolder?.length ?? 0) > 1 ? getActiveFolder()?.title : undefined;
+        bar?.showSync(project ? { ...state, label: `${project} · ${state.label}` } : state);
       } catch (err) {
-        console.warn("[GitLens] statusbar:", err);
+        console.warn("[Git Scope Lens] statusbar:", err);
       }
+    // eslint-disable-next-line no-extra-semi
     };
 
     const unsubscribe = watcher.store.subscribe(() => void reload());
@@ -362,6 +362,7 @@ private renderNotARepo(dir: string): HTMLElement {
       highlightOpen: true,
     });
     wrapper.appendChild(guideTile.element);
+    wrapper.appendChild(this.createRepositoriesTile());
     const guideHandle = mountStartGuideTile(guideTile, repo, {
       onFilesChanged: () => changesHandle.reload(), // ajuste ao nome que o seu handle expõe
     });
@@ -468,6 +469,7 @@ private renderNotARepo(dir: string): HTMLElement {
       repo,
       changesHandle.stagedStore,
       authorHandle.isConfigured,
+      () => this.reloadSync?.(),
     );
     this.cleanups.push(commitHandle.unsubscribe);
 
@@ -582,7 +584,7 @@ private renderNotARepo(dir: string): HTMLElement {
     const worktreeTile = new Tile({
       title: "Worktree",
       defaultOpen: false,
-      icon: ICON_BRANCH,
+      icon: ICON_WORKTREE,
       accentColor: "var(--accent-color)",
       highlightOpen: true,
     });
@@ -605,29 +607,23 @@ private renderNotARepo(dir: string): HTMLElement {
     // ---------------------------------------------------------------
     ///  Placeholders Nunca remover sempre deixar um — próximas sessões)
     // ---------------------------------------------------------------
-    const placeholderTiles: TileOptions[] = [
-     
-      {
-        title: "Repositories",
-        defaultOpen: false,
-        icon: ICON_FOLDER,
-        accentColor: "var(--git-ignored)",
-        highlightOpen: true,
-      },
-      {
-        title: "Search & Compare",
-        defaultOpen: false,
-        icon: ICON_SEARCH,
-        accentColor: "var(--git-ignored)",
-        highlightOpen: true,
-      },
-    ];
+    const placeholderTiles: TileOptions[] = [];
 
     for (const options of placeholderTiles) {
       const tile = new Tile(options);
       tile.setContent("Em construção...");
       wrapper.appendChild(tile.element);
     }
+
+    const compareTile = new Tile({
+      title: "Search & Compare",
+      defaultOpen: false,
+      icon: ICON_COMPARE,
+      accentColor: "var(--accent-color)",
+      highlightOpen: true,
+    });
+    wrapper.appendChild(compareTile.element);
+    this.cleanups.push(mountSearchCompareTile(compareTile, repo).unsubscribe);
 
     // ---------------------------------------------------------------
     // Reload pós-commit — registrado aqui, DEPOIS que todos os handles
@@ -663,8 +659,6 @@ private renderNotARepo(dir: string): HTMLElement {
     return wrapper;
   }
 
-
-  
   /**
    * Desmonta tudo que foi montado em renderReady: subscriptions,
    * watchers e callbacks. Chamado antes de reconstruir a UI (mudou

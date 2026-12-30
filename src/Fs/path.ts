@@ -250,6 +250,9 @@ function uriToPath(uri: string): string {
     return path;
   } else if (uri.startsWith('file:///storage/emulated/0/')) {
     return uri.replace('file:///storage/emulated/0/', '');
+  } else if (/^file:\/\/\/data\/.*com\.foxdebug\.acode\/files\/public/.test(uri)) {
+    // Armazenamento do terminal do Acode (Terminal Public).
+    return decodeURIComponent(uri.slice('file://'.length)).replace(/\/+$/, '');
   }
   throw new Error('Unsupported URI');
 }
@@ -257,7 +260,7 @@ function uriToPath(uri: string): string {
 /**
  * Converte um path para URI do Android SAF (Storage Access Framework)
  *
- * @param path - Path absoluto (ex: "/$HOME/projeto" ou "/storage/emulated/0/pasta")
+ * @param path - Path absoluto (ex: "/$HOME/projeto" ou "/storage/emulated/0/path")
  * @returns URI content:// compatível com SAF
  * @throws {Error} Se o path for relativo (".", "..", "./") ou vazio
  */
@@ -275,6 +278,10 @@ function pathToUri(path: string): string {
 
   // Normaliza o path para garantir consistência
   const normalizedPath = normalizePath(path);
+
+  if (/^\/data\/.*com\.foxdebug\.acode\/files\/public/.test(normalizedPath)) {
+    return `file://${normalizedPath}`;
+  }
 
   // === Ramo Termux ($HOME) ===
   //

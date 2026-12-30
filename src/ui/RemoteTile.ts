@@ -39,16 +39,21 @@ export function mountRemoteTile(
 
   // Uma operação de rede por vez; o andamento aparece no lugar da contagem.
   let busy = false;
-  async function runNetwork(label: string, op: () => Promise<void>): Promise<void> {
+  async function runNetwork(
+    label: string,
+    op: (showRunning: () => void) => Promise<void>,
+  ): Promise<void> {
     if (busy) {
       notifyWarning("Wait for the current operation to finish.");
       return;
     }
     busy = true;
     const before = countEl.textContent;
-    countEl.textContent = label;
+    const showRunning = () => {
+      countEl.textContent = label;
+    };
     try {
-      await op();
+      await op(showRunning);
     } catch (err) {
       notifyError((err as Error).message);
     } finally {
@@ -58,14 +63,16 @@ export function mountRemoteTile(
   }
 
   const runFetch = () =>
-    runNetwork("Fetching...", async () => {
+    runNetwork("Fetching...", async (showRunning) => {
+      showRunning();
       await fetchBranch(repo);
       notifySuccess("Fetch completed.");
       onSynced?.();
     });
 
   const runPull = () =>
-    runNetwork("Pulling...", async () => {
+    runNetwork("Pulling...", async (showRunning) => {
+      showRunning();
       try {
         const count = await pullBranch(repo);
         notifySuccess(count ? `Pull completed: ${count} commit(s).` : "Already up to date.");
@@ -75,9 +82,15 @@ export function mountRemoteTile(
       }
     });
 
+  // O texto de andamento só aparece depois do Ok na confirmação.
   const runPush = () =>
-    runNetwork("Pushing...", async () => {
-      if (await pushBranch(repo, (q) => askConfirm("Push", q))) {
+    runNetwork("Pushing...", async (showRunning) => {
+      const confirm = async (question: string) => {
+        const ok = await askConfirm("Push", question);
+        if (ok) showRunning();
+        return ok;
+      };
+      if (await pushBranch(repo, confirm)) {
         notifySuccess("Push completed.");
         onSynced?.();
       }

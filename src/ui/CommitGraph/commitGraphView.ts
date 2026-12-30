@@ -7,12 +7,30 @@ import type { ChangedFile, CommitInfo, GitRepo } from "../../core/git/gitRepo";
 import type { SyncState } from "../../core/git/syncState";
 import { groupContributors } from "../../core/git/contributors";
 import { createAvatar } from "../avatar";
+import { copyToClipboard } from "../commitItem";
+import { askConfirm } from "../confirmDialog";
+import { fetchBranch } from "../../core/git/fetchBranch";
+import { pullBranch } from "../../core/git/pullBranch";
+import { pushBranch } from "../../core/git/pushBranch";
+import { openFileMenu, type FileMenuItem } from "../fileMenu";
+import { getStatusSymbolAndColor } from "../StatusMap";
+import { ICON_BRANCH, ICON_COMMIT_NODE, ICON_COMPARE, ICON_COPY, ICON_HISTORY, ICON_MERGE, ICON_REFRESH, ICON_REMOTE } from "../icons";
+import { notifyError, notifyInfo, notifyWarning } from "../notify";
+import { blockedByUnsaved } from "../unsavedGuard";
+import { commitUrl } from "./commitLink";
+import { showMergePanel } from "./mergePanel";
+import { terminalPath } from "../../core/git/nativeGit";
 import { collapseContext, diffLines } from "./diff";
 import { isFiltering, matchesCommit, type GraphFilter } from "./graphFilter";
 import { layoutGraph, sortCommits, type GraphRow } from "./graphLayout";
 
 export type GraphSource = Pick<GitRepo, "listBranches" | "log" | "changedFiles" | "fileVersions"> &
-  Partial<Pick<GitRepo, "currentBranch" | "listTagTargets" | "upstream" | "syncState">>;
+  Partial<Pick<GitRepo, "currentBranch" | "listTagTargets" | "upstream" | "syncState" | "listRemotes" |
+    "hasUncommittedChanges" | "checkoutBranch" | "getAuthor" | "mergeInto" | "startMerge" | "startRebase" | "skipRebase" | "startCherryPick" | "mergeState" | "markResolved" | "continueMerge" | "abortMerge" | "cherryPickCommit" | "revertCommit" | "compare" | "compareVersions" | "rebaseOnto" | "createBranch" | "status" |
+    "add" | "remove" | "unstage" | "discardChanges" | "stashPush" | "workingVersions" | "dir">>;
+
+/** Faz o checkout do commit; o botão fica desativado enquanto roda. */
+type Checkout = ((button: HTMLButtonElement) => Promise<void>) & { label?: string };
 
 interface RowLabels {
   branches: string[];
@@ -23,7 +41,7 @@ interface RowLabels {
   mark: "↑" | "↓" | null;
 }
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 30;
 const ROW_H = 44;
 const LANE_W = 14;
 const AVATAR_ROW = 24;
@@ -40,10 +58,16 @@ export async function loadGraph(repo: GraphSource, depth: number) {
   // Upstream remoto: traz os commits ainda não recebidos. O local já está em branches.
   const upstream = await settle(() => repo.upstream?.(), null);
   if (upstream?.ref.startsWith("refs/remotes/")) sources.push(upstream);
-  const [logs, current, tagTargets, sync] = await Promise.all([
-    Promise.all(sources.map(({ ref }) => repo.log({ ref, depth }).catch(() => [] as CommitInfo[]))),
+  // Em série e com cache compartilhado: em paralelo e sem cache, cada branch
+  // carregava o packfile inteiro na memória e travava em repositório grande.
+  const cache = {};
+  const logs: CommitInfo[][] = [];
+  for (const { ref } of sources) {
+    logs.push(await repo.log({ ref, depth, cache }).catch(() => [] as CommitInfo[]));
+  }
+  const tagTargets = await settle(() => repo.listTagTargets?.(cache), []);
+  const [current, sync] = await Promise.all([
     settle(() => repo.currentBranch?.(), null),
-    settle(() => repo.listTagTargets?.(), []),
     settle<SyncState | null>(() => repo.syncState?.(), null),
   ]);
 
@@ -60,14 +84,18 @@ export async function loadGraph(repo: GraphSource, depth: number) {
     tags.set(tag.oid, [...(tags.get(tag.oid) ?? []), tag.name]);
   }
 
+  // O limite vale para o total, não para cada branch.
+  const commits = sortCommits(logs.flat());
+
   return {
-    rows: layoutGraph(sortCommits(logs.flat())),
+    rows: layoutGraph(commits.slice(0, depth)),
     refs,
     tags,
     current,
+    branches,
     sync,
     headOid: logs[0][0]?.oid ?? null,
-    hasMore: logs.some((l) => l.length === depth),
+    hasMore: commits.length > depth || logs.some((l) => l.length === depth),
   };
 }
 
@@ -81,6 +109,165 @@ async function settle<T>(run: () => Promise<T> | undefined, fallback: T): Promis
 }
 
 /** Resumo do topo; "" quando não há o que dizer (HEAD solto, sem commits). */
+/** Linha de WIP: só aparece quando há mudanças; o toque lista os arquivos. */
+async function showWip(
+  repo: GraphSource,
+  box: HTMLElement,
+  open = false,
+  onCommit?: () => void,
+): Promise<void> {
+  const rows = await settle(() => repo.status?.(), []);
+  const files = rows.filter((r) => !r.isIgnored && (r.staged || r.unstaged));
+  if (!files.length) {
+    box.replaceChildren();
+    return;
+  }
+
+  // As ações precisam do repositório inteiro.
+  const full = repo as GitRepo;
+  let busy = false;
+  /** Roda uma ação por vez e redesenha a lista, que continua aberta. */
+  const act = async (run: () => Promise<unknown>) => {
+    if (busy) return;
+    busy = true;
+    try {
+      await run();
+    } catch (err) {
+      console.error("[CommitGraph] WIP action failed:", err);
+      notifyError((err as Error).message);
+    } finally {
+      await showWip(repo, box, true, onCommit);
+    }
+  };
+
+  const staged = files.filter((r) => r.staged).length;
+  const line = el("div", "display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;");
+  line.setAttribute("role", "button");
+  line.setAttribute("aria-expanded", "false");
+  line.append(
+    el("span", "width:10px;height:10px;border-radius:50%;border:2px dashed currentColor;flex:none;"),
+    el("span", "font-weight:600;", "Working changes (WIP)"),
+    el("span", "font-size:13px;opacity:0.6;", `${files.length} file(s) · ${staged} staged`),
+  );
+
+  const list = el("div", "padding:0 12px 8px 34px;");
+  list.setAttribute("data-line-stats", "");
+  list.hidden = !open;
+  line.setAttribute("aria-expanded", String(open));
+
+  // O stash do isomorphic-git não leva arquivos não rastreados.
+  if (files.some((r) => r.head !== 0)) {
+    const stash = actionButton("Stash");
+    stash.addEventListener("click", () =>
+      void act(async () => {
+        // O stash demora no celular: sem retorno parece que nada aconteceu.
+        stash.disabled = true;
+        stash.textContent = "Stashing...";
+        await full.stashPush();
+        notifyInfo("Changes stashed. Restore them in Stashes.");
+        document.dispatchEvent(new Event("gl:stash-changed"));
+      }),
+    );
+    list.appendChild(stash);
+  }
+
+  /** Um por arquivo; só roda quando a lista é aberta. */
+  if (staged && repo.getAuthor) {
+    const message = el(
+      "input",
+      "width:100%;box-sizing:border-box;padding:8px;margin:6px 0;border-radius:6px;" +
+        "border:1px solid var(--border-color);background:var(--primary-color);color:var(--primary-text-color);",
+    ) as HTMLInputElement;
+    message.placeholder = `Message for ${staged} staged file(s)`;
+    // A lista é redesenhada a cada ação: o rascunho fica guardado na caixa.
+    message.value = box.dataset.message ?? "";
+    message.addEventListener("input", () => (box.dataset.message = message.value));
+
+    const commit = actionButton("Commit");
+    commit.addEventListener("click", () =>
+      void act(async () => {
+        const text = message.value.trim();
+        if (!text) {
+          notifyWarning("Write a commit message.");
+          return;
+        }
+        const author = await repo.getAuthor!();
+        if (!author) {
+          notifyWarning("Configure the author before commit.");
+          return;
+        }
+        commit.disabled = true;
+        commit.textContent = "Committing...";
+        await full.commit(text, author);
+        delete box.dataset.message;
+        notifyInfo("Commit created.");
+        onCommit?.();
+      }),
+    );
+    list.append(message, commit);
+  }
+
+  /** Um por arquivo; só roda quando a lista é aberta. */
+  const counts: (() => void)[] = [];
+  const count = lineCounter(line, files.length);
+
+  for (const file of files) {
+    const { symbol, color } = getStatusSymbolAndColor(file.key);
+    const item = el("div", "display:flex;align-items:center;gap:8px;padding:4px 0;word-break:break-all;");
+
+    const actions: FileMenuItem[] = [];
+    if (file.unstaged) {
+      actions.push({
+        label: "Stage",
+        // Arquivo apagado do disco sai do index.
+        run: () => void act(() => (file.workdir === 0 ? full.remove(file.filepath) : full.add(file.filepath))),
+      });
+    }
+    if (file.staged) {
+      actions.push({ label: "Unstage", run: () => void act(() => full.unstage(file.filepath)) });
+    } else {
+      // Com algo no stage, o discard voltaria ao HEAD e perderia o stage junto.
+      actions.push({
+        label: "Discard changes",
+        run: () =>
+          void act(async () => {
+            const question = `Discard changes in "${file.filepath}"? This cannot be undone.`;
+            if (await askConfirm("Discard changes", question)) {
+              await full.discardChanges(file.filepath, file.head === 0);
+            }
+          }),
+      });
+    }
+
+    const more = actionButton("⋮");
+    more.setAttribute("aria-label", `Actions for ${file.filepath}`);
+    more.addEventListener("click", () => openFileMenu(more, actions));
+
+    item.append(
+      el("strong", `color:${color};flex:none;`, symbol),
+      el("span", "flex:1;", file.filepath),
+      more,
+    );
+    list.appendChild(item);
+    const versions = repo.workingVersions?.bind(repo);
+    if (versions) {
+      counts.push(() =>
+        count(item, () => versions(file.filepath), (label) => item.insertBefore(label, more)),
+      );
+    }
+  }
+
+  const countAll = () => counts.splice(0).forEach((run) => run());
+  if (open) countAll();
+
+  line.addEventListener("click", () => {
+    list.hidden = !list.hidden;
+    line.setAttribute("aria-expanded", String(!list.hidden));
+    if (!list.hidden) countAll();
+  });
+  box.replaceChildren(line, list);
+}
+
 function syncSummary(state: SyncState | null): string {
   if (!state) return "";
   const { sync } = state;
@@ -147,22 +334,29 @@ function renderRow(row: GraphRow<CommitInfo>, width: number, labels: RowLabels):
   line.appendChild(createAvatar(commit.author.name, commit.author.email, AVATAR_ROW));
 
   const info = el("div", "flex:1;min-width:0;");
-  const title = el("div", "display:flex;gap:4px;align-items:center;white-space:nowrap;font-size:13px;");
+  const title = el("div", "display:flex;gap:4px;align-items:center;white-space:nowrap;font-size:13px;min-width:0;overflow:hidden;");
   if (labels.detachedHead) title.appendChild(chip("HEAD", color, filled));
-  for (const name of labels.branches) {
-    title.appendChild(
-      name === labels.current ? chip(`● ${name}`, color, filled) : chip(name, color),
-    );
-  }
-  for (const name of labels.tags) {
-    title.appendChild(chip(`🏷 ${name}`, color, "border-style:dashed;"));
-  }
+  // Só duas etiquetas, a branch atual primeiro; o resto vira "+N".
+  const shrink = "min-width:0;overflow:hidden;text-overflow:ellipsis;";
+  const names = [...labels.branches].sort(
+    (a, b) => Number(b === labels.current) - Number(a === labels.current),
+  );
+  const chips = [
+    ...names.map((name) =>
+      name === labels.current
+        ? chip(`● ${name}`, color, filled + shrink)
+        : chip(name, color, shrink),
+    ),
+    ...labels.tags.map((name) => chip(`🏷 ${name}`, color, "border-style:dashed;" + shrink)),
+  ];
+  title.append(...chips.slice(0, 2));
+  if (chips.length > 2) title.appendChild(chip(`+${chips.length - 2}`, color, "flex:none;"));
   if (labels.mark) {
     const mark = el("b", `color:${color};`, labels.mark);
     mark.title = labels.mark === "↑" ? "To push" : "To pull";
     title.appendChild(mark);
   }
-  title.appendChild(el("span", "overflow:hidden;text-overflow:ellipsis;", commit.message.split("\n")[0]));
+  title.appendChild(el("span", "flex:1;min-width:30%;overflow:hidden;text-overflow:ellipsis;", commit.message.split("\n")[0]));
 
   const date = new Date(commit.author.timestamp * 1000).toLocaleDateString();
   const meta = el(
@@ -191,6 +385,60 @@ const DIFF_STYLE = {
   " ": "",
   gap: "opacity:0.5;text-align:center;",
 };
+
+/** Linhas adicionadas e removidas; null se for binário, grande demais ou falhar. */
+async function lineStats(versions: () => ReturnType<GraphSource["fileVersions"]>) {
+  try {
+    const { before, after } = await versions();
+    const blobs = [before, after].filter((b) => b !== null);
+    if (blobs.some((b) => b.length > MAX_DIFF_BYTES || b.includes(0))) return null;
+    const decode = (b: Uint8Array | null) => (b ? new TextDecoder().decode(b) : "");
+    const lines = diffLines(decode(before), decode(after));
+    if (!lines) return null;
+    return {
+      added: lines.filter((l) => l.type === "+").length,
+      removed: lines.filter((l) => l.type === "-").length,
+    };
+  } catch (err) {
+    console.error("[CommitGraph] line count failed:", err);
+    return null;
+  }
+}
+
+function statsLabel(added: number, removed: number): HTMLElement {
+  const label = el("span", "margin-left:auto;padding-left:6px;white-space:nowrap;font-weight:normal;");
+  label.append(el("span", "color:#3fb950;", `+${added} `), el("span", "color:#f85149;", `−${removed}`));
+  return label;
+}
+
+/**
+ * Conta um arquivo por vez, sem segurar a lista. O total só aparece quando
+ * todos os `total` arquivos foram vistos; sem número ficam fora da soma.
+ */
+function lineCounter(title: HTMLElement, total: number) {
+  let queue = Promise.resolve();
+  let seen = 0;
+  let added = 0;
+  let removed = 0;
+  return (
+    row: HTMLElement,
+    versions: () => ReturnType<GraphSource["fileVersions"]>,
+    show: (label: HTMLElement) => void,
+  ): void => {
+    queue = queue.then(async () => {
+      // Lista fechada ou redesenhada: para de ler arquivos.
+      if (!row.closest("[data-line-stats]")?.parentElement) return;
+      const stats = await lineStats(versions);
+      seen++;
+      if (stats) {
+        added += stats.added;
+        removed += stats.removed;
+        show(statsLabel(stats.added, stats.removed));
+      }
+      if (seen === total) title.appendChild(statsLabel(added, removed));
+    });
+  }
+}
 
 async function renderDiff(repo: GraphSource, oid: string, path: string, box: HTMLElement): Promise<void> {
   box.textContent = "Loading diff...";
@@ -234,7 +482,7 @@ async function renderDiff(repo: GraphSource, oid: string, path: string, box: HTM
 }
 
 /** Um arquivo da lista; tocar no nome abre e fecha o diff. */
-function renderFile(repo: GraphSource, oid: string, file: ChangedFile): HTMLElement {
+export function renderFile(repo: GraphSource, oid: string, file: ChangedFile): HTMLElement {
   const [letter, color] = STATUS[file.status];
   const wrapper = el("div", "");
   const name = el("div", "display:flex;gap:6px;padding:5px 0;");
@@ -258,15 +506,68 @@ function renderFile(repo: GraphSource, oid: string, file: ChangedFile): HTMLElem
   return wrapper;
 }
 
+/** Botão com o mesmo visual das tiles (css/components/_button.scss). */
+function actionButton(label: string, style = ""): HTMLButtonElement {
+  const button = el("button", style, label) as HTMLButtonElement;
+  button.type = "button";
+  button.className = "gl-btn gl-btn--outline gl-btn--sm gl-btn--auto";
+  // A borda do tema some no fundo escuro.
+  button.style.borderColor = "rgba(128,128,128,0.45)";
+  return button;
+}
+
+/** Copia e avisa o resultado. */
+async function copy(text: string, label: string): Promise<void> {
+  if (await copyToClipboard(text)) notifyInfo(`${label} copied.`);
+  else notifyWarning(`Could not copy ${label.toLowerCase()}.`);
+}
+
+/** Menu ⋮ do commit; "Copy link" só entra se o host do remote for conhecido. */
+async function openCommitMenu(
+  anchor: HTMLButtonElement,
+  repo: GraphSource,
+  oid: string,
+  merge: Checkout | null,
+  cherryPick: Checkout | null,
+  rebase: Checkout | null,
+  newBranch: Checkout | null,
+  revert: Checkout | null,
+  compare: Checkout | null,
+): Promise<void> {
+  const remotes = await settle(() => repo.listRemotes?.(), []);
+  const remote = remotes.find((r) => r.remote === "origin") ?? remotes[0];
+  const url = remote && commitUrl(remote.url, oid);
+
+  const items: FileMenuItem[] = [];
+  const add = (label: string, icon: string, run: () => void) => items.push({ label, icon, run });
+  if (newBranch) add("New branch", ICON_BRANCH, () => void newBranch(anchor));
+  if (merge) add("Merge", ICON_MERGE, () => void merge(anchor));
+  if (cherryPick) add("Cherry-pick", ICON_COMMIT_NODE, () => void cherryPick(anchor));
+  if (revert) add("Revert", ICON_HISTORY, () => void revert(anchor));
+  if (rebase) add("Rebase", ICON_REFRESH, () => void rebase(anchor));
+  if (compare) add("Compare with current", ICON_COMPARE, () => void compare(anchor));
+  add("Copy hash", ICON_COPY, () => void copy(oid, "Hash"));
+  if (url) add("Copy link", ICON_REMOTE, () => void copy(url, "Link"));
+  openFileMenu(anchor, items);
+}
+
 /** Painel aberto abaixo do commit, mantendo as linhas do graph à esquerda. */
 function renderDetails(
   row: GraphRow<CommitInfo>,
   width: number,
   repo: GraphSource,
   titleTruncated: boolean,
+  checkout: Checkout | null,
+  merge: Checkout | null,
+  cherryPick: Checkout | null,
+  rebase: Checkout | null,
+  newBranch: Checkout | null,
+  revert: Checkout | null,
+  compare: Checkout | null,
 ): HTMLElement {
   const { commit } = row;
   const panel = el("div", "display:flex;gap:6px;padding:0 8px;");
+  panel.setAttribute("data-line-stats", "");
 
   const rails = el("div", `position:relative;flex-shrink:0;width:${width * LANE_W}px;`);
   for (const s of row.segments) {
@@ -289,10 +590,27 @@ function renderDetails(
     createAvatar(commit.author.name, commit.author.email, AVATAR_DETAILS),
     el("span", "", `${commit.author.name} <${commit.author.email}>`),
   );
+  const actions = el("div", "display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;");
+  if (checkout) {
+    const button = actionButton(checkout.label ?? "Checkout");
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      void checkout(button);
+    });
+    actions.appendChild(button);
+  }
+  const more = actionButton("⋮");
+  more.setAttribute("aria-label", "More commit actions");
+  more.addEventListener("click", (event) => {
+    event.stopPropagation();
+    void openCommitMenu(more, repo, commit.oid, merge, cherryPick, rebase, newBranch, revert, compare);
+  });
+  actions.appendChild(more);
   box.append(
     author,
     el("div", "opacity:0.6;", date),
     el("div", "opacity:0.6;", commit.oid),
+    actions,
   );
 
   const files = el("div", "margin-top:8px;", "Loading files...");
@@ -300,17 +618,24 @@ function renderDetails(
   repo.changedFiles(commit.oid).then(
     (list) => {
       const merge = (commit.parent?.length ?? 0) > 1 ? " (relative to first parent)" : "";
-      files.replaceChildren(el("div", "font-weight:bold;", `${list.length} file(s) changed${merge}`));
-      for (const file of list.slice(0, FILES_SHOWN)) {
-        files.appendChild(renderFile(repo, commit.oid, file));
-      }
+      const title = el("div", "display:flex;font-weight:bold;", `${list.length} file(s) changed${merge}`);
+      files.replaceChildren(title);
+      const count = lineCounter(title, list.length);
+      const addFile = (file: ChangedFile) => {
+        const row = renderFile(repo, commit.oid, file);
+        files.appendChild(row);
+        count(
+          row,
+          () => repo.fileVersions(commit.oid, file.path),
+          (label) => row.firstElementChild?.appendChild(label),
+        );
+      };
+      list.slice(0, FILES_SHOWN).forEach(addFile);
       if (list.length > FILES_SHOWN) {
-        const all = el("button", "display:block;margin:8px 0;padding:6px 12px;", `Show all (${list.length})`);
+        const all = actionButton(`Show all (${list.length})`, "display:flex;margin:8px 0;");
         all.addEventListener("click", () => {
           all.remove();
-          for (const file of list.slice(FILES_SHOWN)) {
-            files.appendChild(renderFile(repo, commit.oid, file));
-          }
+          list.slice(FILES_SHOWN).forEach(addFile);
         });
         files.appendChild(all);
       }
@@ -343,7 +668,7 @@ export function createCommitGraphView(container: HTMLElement) {
     if (depth === PAGE_SIZE) message("Loading histories...");
 
     try {
-      const { rows, refs, tags, current, sync, headOid, hasMore } = await loadGraph(repo, depth);
+      const { rows, refs, tags, current, branches, sync, headOid, hasMore } = await loadGraph(repo, depth);
       if (myToken !== token) return; // resposta antiga
       if (rows.length === 0) {
         message("No commits yet.");
@@ -355,6 +680,343 @@ export function createCommitGraphView(container: HTMLElement) {
       const tracked = sync?.sync?.kind === "tracking" ? sync.sync : null;
       const ahead = new Set(tracked?.aheadOids);
       const behind = new Set(tracked?.behindOids);
+
+      const checkoutOf = (oid: string): Checkout | null => {
+        if (!repo.checkoutBranch || !repo.hasUncommittedChanges) return null;
+        // Ponta de uma branch local: entra nela em vez de soltar o HEAD.
+        const tips = (refs.get(oid) ?? [])
+          .filter((name) => branches.includes(name) && name !== current)
+          .sort((a, b) => Number(b === "main") - Number(a === "main"));
+        // O HEAD já está aberto: só resta trocar para outra branch no mesmo commit.
+        if (oid === headOid && !tips.length) return null;
+
+        const go = async (button: HTMLButtonElement, ref: string, target: string, question: string) => {
+          button.disabled = true;
+          try {
+            if (await repo.hasUncommittedChanges!()) {
+              notifyWarning("Commit or stash your changes before checkout.");
+              return;
+            }
+            if (repo.dir && blockedByUnsaved(repo.dir)) return;
+            if (!(await askConfirm("Checkout commit", question))) return;
+            await repo.checkoutBranch!(ref);
+            notifyInfo(`Checked out ${target}.`);
+            await load(repo, depth);
+          } catch (err) {
+            console.error("[CommitGraph] checkout failed:", err);
+            notifyError("Checkout failed.");
+          } finally {
+            button.disabled = false;
+          }
+        };
+        const switchTo = (button: HTMLButtonElement, name: string) =>
+          go(button, name, name, `Switch to branch ${name}?`);
+
+        const action: Checkout = async (button) => {
+          if (tips.length === 1) return switchTo(button, tips[0]);
+          if (tips.length > 1) {
+            openFileMenu(button, tips.map((name) => ({
+              label: `Switch to ${name}`,
+              icon: ICON_BRANCH,
+              run: () => void switchTo(button, name),
+            })));
+            return;
+          }
+          const short = oid.slice(0, 7);
+          const detach = () => go(button, oid, short,
+            `Checkout ${short}? HEAD will be detached. To go back, check out the tip of a branch in the graph or use the Branch tile.`);
+          const newBranch = newBranchOf(oid);
+          if (!newBranch) return detach();
+          openFileMenu(button, [
+            { label: "New branch here", icon: ICON_BRANCH, run: () => void newBranch(button) },
+            { label: "View commit (detached)", icon: ICON_COMMIT_NODE, run: () => void detach() },
+          ]);
+        };
+        action.label =
+          tips.length === 1 ? `Switch to ${tips[0]}` : tips.length > 1 ? "Switch branch" : "Checkout";
+        return action;
+      }
+
+      const mergeOf = (oid: string): Checkout | null => {
+        if (!repo.mergeInto || !repo.getAuthor || !repo.hasUncommittedChanges) return null;
+        // Só faz sentido com uma branch atual e um commit que não seja o HEAD.
+        if (current === null || oid === headOid) return null;
+        const tip = (refs.get(oid) ?? []).find((name) => branches.includes(name));
+        const source = tip ?? oid;
+        const label = tip ?? oid.slice(0, 7);
+        return async (button) => {
+          button.disabled = true;
+          try {
+            if (await repo.hasUncommittedChanges!()) {
+              notifyWarning("Commit or stash your changes before merge.");
+              return;
+            }
+            if (repo.dir && blockedByUnsaved(repo.dir)) return;
+            const author = await repo.getAuthor!();
+            if (!author) {
+              notifyWarning("Configure the author before merge.");
+              return;
+            }
+            if (!(await askConfirm("Merge", `Merge ${label} into ${current}?`))) return;
+            // Pasta do terminal: o conflito pode ser resolvido à mão.
+            const manual = !!repo.startMerge && !!repo.dir && !!terminalPath(repo.dir);
+            const result = manual
+              ? await repo.startMerge!(source, author)
+              : await repo.mergeInto!(source, author);
+            if (result === "conflicts") {
+              const question = "Conflicts found. Resolve them now? Cancel aborts the merge.";
+              if (await askConfirm("Merge conflict", question)) {
+                await load(repo, depth);
+              } else {
+                await repo.abortMerge!();
+                notifyInfo("Merge aborted.");
+              }
+              return;
+            }
+            if (result === "up-to-date") {
+              notifyInfo("Already up to date.");
+              return;
+            }
+            notifyInfo(`Merged ${label} into ${current}.`);
+            await load(repo, depth);
+          } catch (err) {
+            console.error("[CommitGraph] merge failed:", err);
+            const conflict = (err as { code?: string }).code === "MergeConflictError";
+            const detail = (err as { detail?: string }).detail;
+            notifyError(conflict ? (detail ?? "Merge has conflicts. Nothing was changed.") : ((err as Error).message || "Merge failed."));
+          } finally {
+            button.disabled = false;
+          }
+        };
+      }
+
+      const cherryPickOf = (commit: CommitInfo): Checkout | null => {
+        if (!repo.cherryPickCommit || !repo.getAuthor || !repo.hasUncommittedChanges) return null;
+        // Commits de merge têm 2+ pais e não são suportados.
+        if (current === null || commit.oid === headOid || commit.parent?.length !== 1) return null;
+        const label = commit.oid.slice(0, 7);
+        return async (button) => {
+          button.disabled = true;
+          try {
+            if (await repo.hasUncommittedChanges!()) {
+              notifyWarning("Commit or stash your changes before cherry-pick.");
+              return;
+            }
+            if (repo.dir && blockedByUnsaved(repo.dir)) return;
+            const author = await repo.getAuthor!();
+            if (!author) {
+              notifyWarning("Configure the author before cherry-pick.");
+              return;
+            }
+            if (!(await askConfirm("Cherry-pick", `Apply ${label} onto ${current}?`))) return;
+            // Pasta do terminal: o conflito pode ser resolvido à mão.
+            const manual = !!repo.startCherryPick && !!repo.dir && !!terminalPath(repo.dir);
+            const result = manual
+              ? await repo.startCherryPick!(commit.oid, author)
+              : (await repo.cherryPickCommit!(commit.oid, author)) ? "done" : "contained";
+            if (result === "conflicts") {
+              const question = "Conflicts found. Resolve them now? Cancel aborts the cherry-pick.";
+              if (await askConfirm("Cherry-pick conflict", question)) {
+                await load(repo, depth);
+              } else {
+                await repo.abortMerge!();
+                notifyInfo("Cherry-pick aborted.");
+              }
+              return;
+            }
+            if (result === "contained") {
+              notifyInfo("This commit is already in the current branch.");
+              return;
+            }
+            notifyInfo(`Applied ${label} onto ${current}.`);
+            await load(repo, depth);
+          } catch (err) {
+            console.error("[CommitGraph] cherry-pick failed:", err);
+            const conflict = (err as { code?: string }).code === "MergeConflictError";
+            notifyError(conflict ? "Cherry-pick has conflicts. Nothing was changed." : ((err as Error).message || "Cherry-pick failed."));
+          } finally {
+            button.disabled = false;
+          }
+        };
+      };
+
+      const revertOf = (commit: CommitInfo): Checkout | null => {
+        if (!repo.revertCommit || !repo.getAuthor || !repo.hasUncommittedChanges) return null;
+        // Só em pasta do terminal; commits de merge não são suportados.
+        if (!repo.dir || !terminalPath(repo.dir)) return null;
+        if (current === null || commit.parent?.length !== 1) return null;
+        const label = commit.oid.slice(0, 7);
+        return async (button) => {
+          button.disabled = true;
+          try {
+            if (await repo.hasUncommittedChanges!()) {
+              notifyWarning("Commit or stash your changes before revert.");
+              return;
+            }
+            if (blockedByUnsaved(repo.dir!)) return;
+            const author = await repo.getAuthor!();
+            if (!author) {
+              notifyWarning("Configure the author before revert.");
+              return;
+            }
+            const question = `Revert ${label} on ${current}? A new commit will undo its changes.`;
+            if (!(await askConfirm("Revert", question))) return;
+            await repo.revertCommit!(commit.oid, author);
+            notifyInfo(`Reverted ${label}.`);
+            await load(repo, depth);
+          } catch (err) {
+            console.error("[CommitGraph] revert failed:", err);
+            const conflict = (err as { code?: string }).code === "MergeConflictError";
+            notifyError(conflict ? "Revert has conflicts. Nothing was changed." : "Revert failed.");
+          } finally {
+            button.disabled = false;
+          }
+        };
+      };
+
+      /** Painel no detalhe do commit: o que a branch atual tem de diferente dele. */
+      const compareOf = (oid: string): Checkout | null => {
+        if (!repo.compare || !repo.compareVersions || oid === headOid) return null;
+        const target = current ?? "HEAD";
+        return async (button) => {
+          const actions = button.parentElement!;
+          actions.parentElement?.querySelector("[data-compare]")?.remove();
+          const panel = el(
+            "div",
+            "margin-top:8px;padding:8px;border:1px solid rgba(128,128,128,0.4);border-radius:6px;",
+            "Comparing...",
+          );
+          panel.setAttribute("data-compare", "");
+          actions.after(panel);
+          try {
+            const result = await repo.compare!(oid, target);
+            const close = actionButton("Close");
+            close.addEventListener("click", () => panel.remove());
+            panel.replaceChildren(
+              el("div", "font-weight:bold;", `${oid.slice(0, 7)} → ${target}`),
+              el("div", "opacity:0.6;margin-bottom:6px;",
+                `${target}: ${result.ahead.length} ahead · ${result.behind.length} behind · ${result.files.length} file(s)`),
+            );
+            const source = {
+              fileVersions: (_oid: string, path: string) =>
+                repo.compareVersions!(result.baseOid, result.targetOid, path),
+            } as unknown as GraphSource;
+            for (const changed of result.files.slice(0, 50)) {
+              panel.appendChild(renderFile(source, oid, changed));
+            }
+            if (result.files.length > 50) {
+              panel.appendChild(el("div", "opacity:0.6;", "Showing the first 50 files."));
+            }
+            panel.appendChild(close);
+          } catch (err) {
+            console.error("[CommitGraph] compare failed:", err);
+            panel.remove();
+            notifyError("Could not compare.");
+          }
+        };
+      };
+
+      const newBranchOf = (oid: string): Checkout | null => {
+        if (!repo.createBranch || !repo.checkoutBranch || !repo.hasUncommittedChanges) return null;
+        return async (button) => {
+          button.disabled = true;
+          let created = "";
+          try {
+            const ask = acode.require("prompt") as unknown as (
+              message: string,
+              value: string,
+              type: string,
+            ) => Promise<string | null>;
+            const name = (await ask(`New branch from ${oid.slice(0, 7)}`, "", "text"))?.trim();
+            if (!name) return;
+            // Cria sem checkout: o git.branch só moveria o HEAD, sem atualizar os arquivos.
+            await repo.createBranch!(name, false, oid);
+            created = name;
+            if (await repo.hasUncommittedChanges!()) {
+              notifyWarning(`Branch ${name} created. Commit or stash your changes to switch to it.`);
+            } else if (!repo.dir || !blockedByUnsaved(repo.dir)) {
+              await repo.checkoutBranch!(name);
+              notifyInfo(`Created and switched to ${name}.`);
+            }
+            await load(repo, depth);
+          } catch (err) {
+            console.error("[CommitGraph] new branch failed:", err);
+            const code = (err as { code?: string }).code;
+            if (created) {
+              notifyError(`Branch ${created} created, but checkout failed.`);
+              await load(repo, depth);
+            } else if (code === "AlreadyExistsError") notifyError("A branch with this name already exists.");
+            else if (code === "InvalidRefNameError") notifyError("Invalid branch name.");
+            else notifyError("Could not create the branch.");
+          } finally {
+            button.disabled = false;
+          }
+        };
+      };
+
+      const rebaseOf = (oid: string): Checkout | null => {
+        if (!repo.rebaseOnto || !repo.getAuthor || !repo.hasUncommittedChanges) return null;
+        if (current === null || oid === headOid) return null;
+        const tip = (refs.get(oid) ?? []).find((name) => branches.includes(name));
+        const label = tip ?? oid.slice(0, 7);
+        return async (button) => {
+          button.disabled = true;
+          try {
+            if (await repo.hasUncommittedChanges!()) {
+              notifyWarning("Commit or stash your changes before rebase.");
+              return;
+            }
+            if (repo.dir && blockedByUnsaved(repo.dir)) return;
+            const author = await repo.getAuthor!();
+            if (!author) {
+              notifyWarning("Configure the author before rebase.");
+              return;
+            }
+            // HEAD ancestral do destino é só um avanço: nada é reescrito.
+            // Se o caminho passar do que foi carregado, fica o aviso completo.
+            const parents = new Map(rows.map((r) => [r.commit.oid, r.commit.parent ?? []]));
+            const seen = new Set<string>();
+            const queue = [oid];
+            while (queue.length && !seen.has(headOid ?? "")) {
+              const next = queue.pop()!;
+              if (seen.has(next)) continue;
+              seen.add(next);
+              queue.push(...(parents.get(next) ?? []));
+            }
+            const question = seen.has(headOid ?? "")
+              ? `Fast-forward ${current} to ${label}?`
+              : `Rebase ${current} onto ${label}? This rewrites history; pushed commits will need a force push.`;
+            if (!(await askConfirm("Rebase", question))) return;
+            // Pasta do terminal: o conflito pode ser resolvido à mão.
+            const manual = !!repo.startRebase && !!repo.dir && !!terminalPath(repo.dir);
+            const result = manual
+              ? await repo.startRebase!(oid, author)
+              : await repo.rebaseOnto!(oid, author);
+            if (result === "conflicts") {
+              const question = "Conflicts found. Resolve them now? Cancel aborts the rebase.";
+              if (await askConfirm("Rebase conflict", question)) {
+                await load(repo, depth);
+              } else {
+                await repo.abortMerge!();
+                notifyInfo("Rebase aborted.");
+              }
+              return;
+            }
+            if (result === "up-to-date") {
+              notifyInfo("Already up to date.");
+              return;
+            }
+            notifyInfo(`Rebased ${current} onto ${label}.`);
+            await load(repo, depth);
+          } catch (err) {
+            console.error("[CommitGraph] rebase failed:", err);
+            const conflict = (err as { code?: string }).code === "MergeConflictError";
+            notifyError(conflict ? "Rebase has conflicts. Your branch was not changed." : ((err as Error).message || "Rebase failed."));
+          } finally {
+            button.disabled = false;
+          }
+        };
+      };
 
       const renderItem = (row: GraphRow<CommitInfo>, width: number): HTMLElement => {
         const item = el("div", "");
@@ -376,13 +1038,13 @@ export function createCommitGraphView(container: HTMLElement) {
             // O último span do título é a mensagem (antes vêm as branches).
             const title = line.lastElementChild?.firstElementChild?.lastElementChild;
             const truncated = !!title && title.scrollWidth > title.clientWidth;
-            details = renderDetails(row, width, repo, truncated);
+            details = renderDetails(row, width, repo, truncated, checkoutOf(oid), mergeOf(oid), cherryPickOf(row.commit), rebaseOf(oid), newBranchOf(oid), revertOf(row.commit), compareOf(oid));
             item.appendChild(details);
           }
         });
         item.appendChild(line);
         return item;
-      };
+      }
 
       const count = el("div", "font-size:13px;opacity:0.6;");
       const renderList = () => {
@@ -437,11 +1099,78 @@ export function createCommitGraphView(container: HTMLElement) {
       toolbar.append(search, select, count);
       const summary = syncSummary(sync);
       if (summary) toolbar.appendChild(el("div", "font-size:13px;opacity:0.6;", summary));
+
+      // Fetch, pull, push e publish da branch atual.
+      const state = sync?.sync;
+      if (current !== null && state && state.kind !== "none" && repo.listRemotes) {
+        const bar = el("div", "display:flex;gap:8px;margin-top:6px;");
+        // pushBranch/pullBranch precisam do repositório inteiro.
+        const full = repo as GitRepo;
+        const addAction = (
+          label: string,
+          running: string,
+          run: (showRunning: () => void) => Promise<string | null>,
+        ) => {
+          const button = actionButton(label);
+          button.addEventListener("click", async () => {
+            for (const b of Array.from(bar.querySelectorAll("button"))) b.disabled = true;
+            // A rede demora: o próprio botão mostra o que está rodando.
+            const showRunning = () => {
+              button.textContent = running;
+            };
+            try {
+              const done = await run(showRunning);
+              if (done) notifyInfo(done);
+            } catch (err) {
+              console.error(`[CommitGraph] ${label} failed:`, err);
+              notifyError((err as Error).message);
+            } finally {
+              await load(repo, depth);
+            }
+          });
+          bar.appendChild(button);
+        };
+        // No push, o texto só muda depois do Ok na confirmação.
+        const push = async (done: string, showRunning: () => void) => {
+          const confirm = async (question: string) => {
+            const ok = await askConfirm("Push", question);
+            if (ok) showRunning();
+            return ok;
+          };
+          return (await pushBranch(full, confirm)) ? done : null;
+        };
+
+        addAction("Fetch", "Fetching...", async (showRunning) => {
+          showRunning();
+          await fetchBranch(full);
+          return "Fetch completed.";
+        });
+        if (state.kind === "publish") {
+          addAction("Publish", "Publishing...", (show) => push("Branch published.", show));
+        } else if (state.kind === "tracking") {
+          if (state.behind > 0) {
+            addAction(`Pull (${state.behind})`, "Pulling...", async (showRunning) => {
+              showRunning();
+              const count = await pullBranch(full);
+              return count ? `Pulled ${count} commit(s).` : "Already up to date.";
+            });
+          }
+          if (state.ahead > 0) {
+            addAction(`Push (${state.ahead})`, "Pushing...", (show) => push("Push completed.", show));
+          }
+        }
+        toolbar.appendChild(bar);
+      }
       renderList();
 
-      const nodes: HTMLElement[] = [toolbar, list];
+      const wip = el("div", "");
+      const merging = el("div", "");
+      const nodes: HTMLElement[] = [toolbar, merging, wip, list];
+      void showMergePanel(repo, merging, () => void load(repo, depth));
+      // Sem await: o status de um repo grande demora e não pode segurar o grafo.
+      void showWip(repo, wip, false, () => void load(repo, depth));
       if (hasMore) {
-        const more = el("button", "display:block;margin:12px auto;padding:8px 16px;", "Load more");
+        const more = actionButton("Load more", "display:flex;margin:12px auto;");
         more.addEventListener("click", () => void load(repo, depth + PAGE_SIZE));
         nodes.push(more);
       }

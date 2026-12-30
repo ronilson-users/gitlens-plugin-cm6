@@ -1,9 +1,14 @@
-
+/**
+ * TODO 
+ * CLAUDE  TEXTOS PARA O USUáRIO DEIXAR EM INGLÊS
+ */
 import * as git from "isomorphic-git";
+import { track } from "./busy";
 import http from "isomorphic-git/http/web";
 import { createSyncSource } from "./syncSource";
 import { readSyncState, readUpstream, type SyncState, type Upstream } from "./syncState";
 import { computeScanPaths, parseExcludedDirs, topLevelNames } from "./scanScope";
+import { installNativeGit } from "./nativeGit";
 
 /**
  * De onde vem a setting "Pastas fora do scan" (excludeGlobs). Injetada pelo
@@ -228,7 +233,7 @@ export class GitRepo {
       fs: this.fs,
       dir: this.dir,
       message: " 🚀 Initial commit",
-      author: { name: "Git lens Plugin", email: "plugin@acode.app" },
+      author: { name: "Git Scope Plugin", email: "plugin@acode.app" },
     });
 
     // .gitkeep fica no commit inicial de propósito — é só um arquivo
@@ -380,6 +385,124 @@ export class GitRepo {
   }
 
   /**
+   * Faz o merge de `theirs` (branch ou OID) na branch atual. Quem chama
+   * garante que não há mudanças pendentes. Com conflito, o isomorphic-git
+   * lança MergeConflictError e nada é alterado.
+   */
+  async mergeInto(
+    theirs: string,
+    author: GitAuthor,
+  ): Promise<"merged" | "fast-forward" | "up-to-date"> {
+    const branch = await this.currentBranch();
+    if (branch === null) throw new Error("HEAD solto: troque para uma branch.");
+
+    const result = await git.merge({
+      fs: this.fs,
+      dir: this.dir,
+      ours: branch,
+      theirs,
+      author,
+      message: `Merge ${theirs} into ${branch}`,
+      // A ref só anda no fastForward, depois de os arquivos serem gravados.
+      noUpdateBranch: true,
+    });
+    if (result.alreadyMerged) return "up-to-date";
+    if (!result.oid) throw new Error("Merge sem resultado.");
+    
+    await this.fastForward(result.oid);
+    return result.fastForward ? "fast-forward" : "merged";
+  }
+
+  /**
+   * Aplica o commit `oid` sobre a branch atual. Devolve false se ele já faz
+   * parte dela. Quem chama garante que não há mudanças pendentes. Com
+   * conflito, lança MergeConflictError e nada é alterado.
+   */
+  async cherryPickCommit(oid: string, committer: GitAuthor): Promise<boolean> {
+    const branch = await this.currentBranch();
+    if (branch === null) throw new Error("HEAD solto: troque para uma branch.");
+  
+    const head = await git.resolveRef({ fs: this.fs, dir: this.dir, ref: "HEAD" });
+    const contained =
+      head === oid ||
+      (await git.isDescendent({ fs: this.fs, dir: this.dir, oid: head, ancestor: oid, depth: -1 }));
+    if (contained) return false;
+
+    const created = await git.cherryPick({
+      fs: this.fs,
+      dir: this.dir,
+      oid,
+      committer,
+      // A ref só anda no fastForward, depois de os arquivos serem gravados.
+      noUpdateBranch: true,
+    });
+    await this.fastForward(created);
+    return true;
+  }
+
+  /**
+   * Reaplica os commits da branch atual sobre `target`. Os cherry-picks rodam
+   * numa branch temporária (sem tocar nos arquivos), então a branch original
+   * só anda se todos derem certo. Quem chama garante que não há pendências.
+   */
+  async rebaseOnto(
+    target: string,
+    committer: GitAuthor,
+  ): Promise<"rebased" | "fast-forward" | "up-to-date"> {
+    const branch = await this.currentBranch();
+    if (branch === null) throw new Error("HEAD solto: troque para uma branch.");
+       
+    const fs = this.fs;
+    const dir = this.dir;
+    const contains = async (oid: string, ancestor: string) =>
+      oid === ancestor ||
+      (await git.isDescendent({ fs, dir, oid, ancestor, depth: -1 }));
+
+    const head = await git.resolveRef({ fs, dir, ref: "HEAD" });
+    if (await contains(head, target)) return "up-to-date";
+    if (await contains(target, head)) {
+      await this.fastForward(target);
+      return "fast-forward";
+    }
+
+    const pending: string[] = [];
+    let oid = head;
+    while (!(await contains(target, oid))) {
+      const { commit } = await git.readCommit({ fs, dir, oid });
+      if (commit.parent.length !== 1) {
+        throw new Error("Rebase com commits de merge não é suportado.");
+      }
+      pending.unshift(oid);
+      oid = commit.parent[0];
+    }
+
+    const temp = "gitlens-rebase-tmp";
+    const pointHead = (name: string) =>
+      git.writeRef({
+        fs,
+        dir,
+        ref: "HEAD",
+        value: `refs/heads/${name}`,
+        symbolic: true,
+        force: true,
+      });
+    let tip = target;
+    await git.writeRef({ fs, dir, ref: `refs/heads/${temp}`, value: target, force: true });
+    try {
+      await pointHead(temp);
+      for (const next of pending) {
+        tip = await git.cherryPick({ fs, dir, oid: next, committer });
+      }
+    } finally {
+      await pointHead(branch);
+      await git.deleteRef({ fs, dir, ref: `refs/heads/${temp}` });
+    }
+
+    await this.fastForward(tip);
+    return "rebased";
+  }
+
+  /**
    * Avança a branch atual até `target`, que deve descender do HEAD (quem
    * chama confere). Grava só os arquivos que diferem; a ref muda por último,
    * então uma falha no checkout não move a branch.
@@ -433,18 +556,21 @@ export class GitRepo {
   }
 
   /**
-   * Cria uma branch a partir do HEAD atual. Se `checkout` for true, já
-   * muda pra ela em seguida. Falha se a branch já existir (o caller deve
-   * tratar AlreadyExistsError).
+   * Cria uma branch a partir de `startOid` (ou do HEAD atual). Se `checkout`
+   * for true, o HEAD passa a apontar pra ela, sem atualizar os arquivos: com
+   * `startOid`, use checkout=false e depois checkoutBranch(). Falha se a
+   * branch já existir (o caller deve tratar AlreadyExistsError).
    */
   async createBranch(
     branchName: string,
     checkout: boolean = true,
+    startOid?: string,
   ): Promise<void> {
     await git.branch({
       fs: this.fs,
       dir: this.dir,
       ref: branchName,
+      object: startOid,
       checkout,
     });
   }
@@ -495,6 +621,9 @@ export class GitRepo {
       fs: this.fs,
       dir: this.dir,
       ...(filepaths ? { filepaths } : {}),
+      // Status é só leitura: com refresh, ele regravaria o .git/index e pode
+      // desfazer o que um git externo (Termux) escreveu nesse meio tempo.
+      refresh: false,
     });
 
     const result: RawFileStatus[] = [];
@@ -562,6 +691,7 @@ export class GitRepo {
       fs: this.fs,
       dir: this.dir,
       filepaths: [filepath],
+      refresh: false,
     });
     const row = matrix[0];
     if (!row) return null; // fora do repo, ou statusMatrix não achou nada pra esse path
@@ -645,6 +775,20 @@ export class GitRepo {
   }
 
   /**
+   * Substitui o último commit (`git commit --amend`). Sem mensagem,
+   * mantém a anterior; o autor original é preservado.
+   */
+  async amend(message: string, committer: GitAuthor): Promise<string> {
+    return git.commit({
+      fs: this.fs,
+      dir: this.dir,
+      message: message || undefined,
+      committer,
+      amend: true,
+    });
+  }
+
+  /**
    * Histórico de commits. Todas as opções são filtros:
    * - `filepath`: só commits que tocaram esse arquivo
    * - `depth`: limita a N commits (mais recentes primeiro)
@@ -655,10 +799,13 @@ export class GitRepo {
     filepath?: string;
     depth?: number;
     ref?: string;
+    /** Reaproveita o packfile entre chamadas (essencial em repo grande). */
+    cache?: object;
   }): Promise<CommitInfo[]> {
     const commits = await git.log({
       fs: this.fs,
       dir: this.dir,
+      cache: options?.cache,
       filepath: options?.filepath,
       depth: options?.depth,
       ref: options?.ref,
@@ -712,6 +859,43 @@ export class GitRepo {
     }
   }
 
+  /** Commits e arquivos que separam duas branches (ou refs). */
+  async compare(base: string, target: string) {
+    const resolve = (ref: string) => git.resolveRef({ fs: this.fs, dir: this.dir, ref });
+    const [baseOid, targetOid] = await Promise.all([resolve(base), resolve(target)]);
+    const [baseLog, targetLog] = await Promise.all([
+      this.log({ ref: baseOid }),
+      this.log({ ref: targetOid }),
+    ]);
+    const inBase = new Set(baseLog.map((c) => c.oid));
+    const inTarget = new Set(targetLog.map((c) => c.oid));
+
+    return {
+      baseOid,
+      targetOid,
+      ahead: targetLog.filter((c) => !inBase.has(c.oid)),
+      behind: baseLog.filter((c) => !inTarget.has(c.oid)),
+      files: await this.diffTrees(targetOid, baseOid),
+    };
+  }
+
+  /** Conteúdo de um arquivo nos dois lados; null = não existe ali. */
+  async compareVersions(
+    baseOid: string,
+    targetOid: string,
+    filepath: string,
+  ): Promise<{ before: Uint8Array | null; after: Uint8Array | null }> {
+    const read = async (oid: string) => {
+      try {
+        return await this.readBlobAt(oid, filepath);
+      } catch (err) {
+        if ((err as { code?: string }).code === "NotFoundError") return null;
+        throw err;
+      }
+    };
+    return { before: await read(baseOid), after: await read(targetOid) };
+  }
+
   /**
    * Arquivos alterados por um commit, comparando com o primeiro pai (no
    * commit inicial, tudo conta como adicionado).
@@ -763,6 +947,28 @@ export class GitRepo {
    * Conteúdo de um arquivo antes (primeiro pai) e depois de um commit.
    * null = o arquivo não existe daquele lado.
    */
+  /** Um arquivo no HEAD e na pasta (stage e não stage juntos); null se não existe. */
+  async workingVersions(
+    filepath: string,
+  ): Promise<{ before: Uint8Array | null; after: Uint8Array | null }> {
+    const head = await this.readHeadOid();
+    let before: Uint8Array | null = null;
+    if (head) {
+      try {
+        before = await this.readBlobAt(head, filepath);
+      } catch (err) {
+        if ((err as { code?: string }).code !== "NotFoundError") throw err;
+      }
+    }
+    let after: Uint8Array | null = null;
+    try {
+      after = (await this.fs.promises.readFile(`${this.dir}/${filepath}`)) as Uint8Array;
+    } catch (err) {
+      if ((err as { code?: string }).code !== "ENOENT") throw err;
+    }
+    return { before, after };
+  }
+
   async fileVersions(
     oid: string,
     filepath: string,
@@ -865,17 +1071,20 @@ export class GitRepo {
    * tag; aqui elas são "descascadas" até o commit, que é o que o commit
    * graph precisa para posicionar o rótulo.
    */
-  async listTagTargets(): Promise<TagInfo[]> {
+  async listTagTargets(cache?: object): Promise<TagInfo[]> {
     const tags = await this.listTags();
-    return Promise.all(
-      tags.map(async (tag) => ({ name: tag.name, oid: await this.peelTag(tag.oid) })),
-    );
+    // Uma de cada vez: em paralelo, cada leitura recarregaria o packfile.
+    const targets: TagInfo[] = [];
+    for (const tag of tags) {
+      targets.push({ name: tag.name, oid: await this.peelTag(tag.oid, cache) });
+    }
+    return targets;
   }
 
-  private async peelTag(oid: string): Promise<string> {
+  private async peelTag(oid: string, cache?: object): Promise<string> {
     try {
-      const { tag } = await git.readTag({ fs: this.fs, dir: this.dir, oid });
-      return this.peelTag(tag.object);
+      const { tag } = await git.readTag({ fs: this.fs, dir: this.dir, oid, cache });
+      return this.peelTag(tag.object, cache);
     } catch {
       return oid; // já é um commit (tag leve)
     }
@@ -1074,6 +1283,17 @@ export class GitRepo {
    * Deleta uma branch local (apenas se não for a branch atual — o
    * isomorphic-git rejeita deletar a HEAD, o que é o comportamento certo).
    */
+  /** true se os commits da branch já estão no HEAD (apagar não perde nada). */
+  async isMergedIntoHead(branchName: string): Promise<boolean> {
+    const base = { fs: this.fs, dir: this.dir };
+    const tip = await git.resolveRef({ ...base, ref: `refs/heads/${branchName}` });
+    const head = await git.resolveRef({ ...base, ref: "HEAD" });
+    return (
+      head === tip ||
+      (await git.isDescendent({ ...base, oid: head, ancestor: tip, depth: -1 }))
+    );
+  }
+
   async deleteBranch(branchName: string): Promise<void> {
     await git.deleteBranch({ fs: this.fs, dir: this.dir, ref: branchName });
   }
@@ -1160,4 +1380,61 @@ export class GitRepo {
   async stashDrop(refIdx: number): Promise<void> {
     await git.stash({ fs: this.fs, dir: this.dir, op: "drop", refIdx });
   }
+
+  // Só no Git nativo (ver nativeGit.ts): o isomorphic-git não tem revert.
+  async revertCommit(_oid: string, _committer: GitAuthor): Promise<void> {
+    throw new Error("Revert is only available in terminal folders.");
+  }
+
+  // Merge com resolução manual: só no Git nativo (ver nativeGit.ts).
+  async mergeState(): Promise<{ conflicts: string[]; cherryPick?: boolean; rebase?: boolean } | null> {
+    return null;
+  }
+
+  async startCherryPick(_oid: string, _author: GitAuthor): Promise<string> {
+    throw new Error("Conflict resolution is only available in terminal folders.");
+  }
+
+  async startRebase(_target: string, _author: GitAuthor): Promise<string> {
+    throw new Error("Conflict resolution is only available in terminal folders.");
+  }
+
+  async skipRebase(_author: GitAuthor): Promise<string> {
+    throw new Error("Conflict resolution is only available in terminal folders.");
+  }
+
+  async startMerge(_theirs: string, _author: GitAuthor): Promise<string> {
+    throw new Error("Conflict resolution is only available in terminal folders.");
+  }
+
+  async markResolved(_filepath: string): Promise<void> {
+    throw new Error("Conflict resolution is only available in terminal folders.");
+  }
+
+  async continueMerge(_author: GitAuthor): Promise<string> {
+    throw new Error("Conflict resolution is only available in terminal folders.");
+  }
+
+  async abortMerge(): Promise<void> {
+    throw new Error("Conflict resolution is only available in terminal folders.");
+  }
+}
+// Nas pastas do terminal, troca o isomorphic-git pelo Git real (ver nativeGit.ts).
+installNativeGit(GitRepo);
+
+// Toda operação que altera o repositório trava a troca de projeto (ver busy.ts).
+const MUTATIONS: (keyof GitRepo)[] = [
+  "initRepository", "checkoutBranch", "mergeInto", "cherryPickCommit", "rebaseOnto", "revertCommit", "startMerge", "startRebase", "skipRebase", "startCherryPick", "markResolved", "continueMerge", "abortMerge",
+  "fastForward", "createBranch", "deleteBranch", "add", "addAll", "unstage", "remove",
+  "discardChanges", "commit", "amend", "createTag", "deleteTag", "push", "pull",
+  "setAuthor", "addRemote", "deleteRemote", "stashPush", "stashApply", "stashPop",
+  "stashDrop",
+];
+type Method = (...args: unknown[]) => Promise<unknown>;
+const proto = GitRepo.prototype as unknown as Record<string, Method>;
+for (const name of MUTATIONS) {
+  const original = proto[name];
+  proto[name] = function (this: GitRepo, ...args: unknown[]) {
+    return track(() => original.apply(this, args));
+  };
 }
