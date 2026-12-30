@@ -12,6 +12,7 @@ import { GitRepo, DEFAULT_BRANCH_NAME } from "../core/git/gitRepo";
 import { Tile, TileOptions } from "./Tile";
 import { createLoading } from "./Loading";
 import { mountStatusBar, StatusBarHandle } from "./StatusBar";
+import { settingsStore } from "../utils/settingsStore";
 import { readSyncState } from "../core/git/syncState";
 import { createSyncSource } from "../core/git/syncSource";
 import { mountBranchTile } from "./BranchTile";
@@ -157,6 +158,7 @@ export class Sidebar {
     this.statusBarHandle = mountStatusBar();
     this.container.appendChild(this.contentEl);
     this.container.appendChild(this.statusBarHandle.element);
+    this.applyStatusBar();
 
     switch (state.status) {
       case "loading":
@@ -730,6 +732,12 @@ private renderNotARepo(dir: string): HTMLElement {
     void this.changesHandle?.reload();
     // Push/fetch no terminal não mudam o HEAD.
     this.reloadSync?.();
+  }
+
+  /** Mostra ou esconde o rodapé conforme a opção "Status bar". */
+  applyStatusBar(): void {
+    const element = this.statusBarHandle?.element;
+    if (element) element.style.display = settingsStore.get("enableStatusBar") ? "" : "none";
   }
 
   destroy(): void {

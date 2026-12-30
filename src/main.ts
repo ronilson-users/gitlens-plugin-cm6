@@ -453,6 +453,7 @@ class GitScopeLens {
           this.applyBlameSettings();
         }
         if (key === "changeMarks") this.applyChangeSettings();
+        if (key === "enableStatusBar") this.sidebar?.applyStatusBar();
       },
     };
   }
