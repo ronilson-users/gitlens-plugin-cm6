@@ -1264,6 +1264,11 @@ export class GitRepo {
    * Duas escritas separadas — se a segunda falhar, a primeira já ficou.
    */
   
+  /** Grava só um dos dois campos do autor no .git/config local. */
+  async setAuthorField(field: "name" | "email", value: string): Promise<void> {
+    await git.setConfig({ fs: this.fs, dir: this.dir, path: `user.${field}`, value });
+  }
+
   async setAuthor(author: GitAuthor): Promise<void> {
     await git.setConfig({
       fs: this.fs,

@@ -16,7 +16,7 @@ import {
 } from "./utils/tokenStore";
 import { setupGitEnv } from "./utils/setupGitEnv";
 import { registerPaletteCommand } from "./utils/paletteCommand";
-import { notifyGitError } from "./ui/notify"; // ajuste o path se necessário
+import { notifyGitError, notifySuccess, notifyWarning } from "./ui/notify"; // ajuste o path se necessário
 import { blockedByUnsaved } from "./ui/unsavedGuard";
 import { BlameController, type BlameAppearance } from "./ui/BlameGutter";
 import { ChangeController } from "./ui/ChangeGutter";
@@ -52,6 +52,8 @@ interface Commands {
 }
 
 const GITLENS_OPEN_PAGE_COMMAND = "gitlens.openPage";
+
+// TODO
 
 // -----------------------------------------------------------------
 // Tipagem mínima do "Settings Object" nativo do Acode (3º argumento
@@ -287,6 +289,28 @@ class GitScopeLens {
    * Ponto único de acesso ao repo ativo.
    * Não depende só de this.sidebar (ele só existe depois que a aba abre).
    */
+  private async saveAuthorSetting(key: "userName" | "userEmail", value: string): Promise<void> {
+    // Campo vazio não apaga o que já existe no Git.
+    if (!value) return;
+    if (key === "userEmail" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      notifyWarning("Invalid email.");
+      return;
+    }
+    const repo = this.getActiveRepo();
+    if (!repo) {
+      notifyWarning("Open a repository to set the Git author.");
+      return;
+    }
+    try {
+      await repo.setAuthorField(key === "userName" ? "name" : "email", value);
+      settingsStore.set(key, value);
+      notifySuccess("Git author updated.");
+      document.dispatchEvent(new Event("gl:author-changed"));
+    } catch (err) {
+      notifyGitError(err);
+    }
+  }
+
   /** Liga/desliga as marcas de mudança conforme a setting "Marcas de mudança no editor". */
   private applyChangeSettings(): void {
     const on = settingsStore.getAll().changeMarks;
@@ -436,6 +460,12 @@ class GitScopeLens {
               );
           });
           // Só o saveToken grava: o token puro não pode ir para o settings.
+          return;
+        }
+
+        // Autor: vale o que está no Git; só entra no settings depois de gravado.
+        if (key === "userName" || key === "userEmail") {
+          void this.saveAuthorSetting(key, String(value ?? "").trim());
           return;
         }
 

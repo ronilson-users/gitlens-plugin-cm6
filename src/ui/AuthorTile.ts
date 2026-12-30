@@ -12,6 +12,7 @@ import { Tile } from "./Tile";
 import { GitRepo } from "../core/git/gitRepo";
 import { notifySuccess, notifyError, notifyWarning } from "./notify";
 import { ICON_AUTHOR } from "./icons";
+import { settingsStore } from "../utils/settingsStore";
 
 export interface AuthorTileHandle {
   unsubscribe: () => void;
@@ -83,6 +84,8 @@ export function mountAuthorTile(
       emailInput.value = author.email;
       configured = true;
       tile.setBadge(null);
+      // A tela de configurações mostra o mesmo valor que está no Git.
+      settingsStore.setMany({ userName: author.name, userEmail: author.email });
     } catch (err) {
       // Repo recém-criado pode não ter config ainda — não é erro fatal,
       // é o estado esperado antes do primeiro setAuthor. Só log.
@@ -122,6 +125,7 @@ export function mountAuthorTile(
       await repo.setAuthor({ name, email });
       configured = true;
       tile.setBadge(null);
+      settingsStore.setMany({ userName: name, userEmail: email });
       notifySuccess("Autor salvo.");
     } catch (err) {
       console.error("[AuthorTile] setAuthor falhou:", err);
@@ -137,6 +141,10 @@ export function mountAuthorTile(
   saveBtn.addEventListener("click", () => void save());
   void load();
 
+  // Autor alterado pela tela de configurações.
+  const onAuthorChanged = () => void load();
+  document.addEventListener("gl:author-changed", onAuthorChanged);
+
   return {
     /**
      * Sem listeners externos hoje — o AuthorTile só reage a eventos
@@ -148,7 +156,7 @@ export function mountAuthorTile(
      * aqui — o Sidebar não precisa mudar.
      */
     unsubscribe: () => {
-      /* sem listeners externos */
+      document.removeEventListener("gl:author-changed", onAuthorChanged);
     },
     isConfigured: () => configured,
   };
