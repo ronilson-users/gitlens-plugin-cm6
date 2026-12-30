@@ -19,6 +19,8 @@ Itens marcados já existem no código. Itens sem marca faltam ou ainda não fora
 - [x] Commit, Amend, Push e Sync
 - [x] Fetch, pull e push em Remote
 - [x] Stash, tags e comparação entre referências
+- [x] Lista de worktrees (somente leitura)
+- [ ] Criar e remover worktree pelo plugin
 
 ## Próximos passos
 
@@ -49,7 +51,29 @@ Itens marcados já existem no código. Itens sem marca faltam ou ainda não fora
 ### 5. Textos da interface
 - [ ] Traduzir para inglês os textos em português, à medida que cada código for alterado
 
-### 6. Integrações e IA
+### 6. Configurações
+
+Ativar ou desativar:
+- [x] Blame no editor
+- [x] Blame no fim da linha
+- [x] Marcas de mudança no editor
+- [x] Fotos dos autores
+- [ ] Status bar (a opção aparece, mas não há leitura dela no código)
+- [ ] Notificações (a opção aparece, mas não há leitura dela no código)
+- [ ] Ferramentas MCP (criar opção para permitir ou não a leitura do repositório pela IA)
+- [ ] Fetch automático (desligado por padrão)
+
+Configurar:
+- [x] Tokens do GitHub e GitLab
+- [x] Posição das barras do blame
+- [x] Pastas fora do scan
+- [ ] Nome e e-mail do Git (ligar ao código)
+- [ ] Remote e branch padrão (ligar ao código)
+- [ ] Host do GitLab (ligar ao código)
+- [ ] Intervalo do fetch automático, em minutos (hoje: 3000 ms, sem uso)
+- [ ] Ferramenta de diff (esconder até existir outra além da nativa)
+
+### 7. Integrações e IA
 - [ ] Pull Requests no grafo
 - [ ] Worktrees no grafo
 - [ ] Composer de commits, review e explicações
