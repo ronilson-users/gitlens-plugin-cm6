@@ -1106,14 +1106,20 @@ export function createCommitGraphView(container: HTMLElement) {
         const bar = el("div", "display:flex;gap:8px;margin-top:6px;");
         // pushBranch/pullBranch precisam do repositório inteiro.
         const full = repo as GitRepo;
-        const addAction = (label: string, running: string, run: () => Promise<string | null>) => {
+        const addAction = (
+          label: string,
+          running: string,
+          run: (showRunning: () => void) => Promise<string | null>,
+        ) => {
           const button = actionButton(label);
           button.addEventListener("click", async () => {
             for (const b of Array.from(bar.querySelectorAll("button"))) b.disabled = true;
             // A rede demora: o próprio botão mostra o que está rodando.
-            button.textContent = running;
+            const showRunning = () => {
+              button.textContent = running;
+            };
             try {
-              const done = await run();
+              const done = await run(showRunning);
               if (done) notifyInfo(done);
             } catch (err) {
               console.error(`[CommitGraph] ${label} failed:`, err);
@@ -1124,23 +1130,34 @@ export function createCommitGraphView(container: HTMLElement) {
           });
           bar.appendChild(button);
         };
-        const push = async (done: string) =>
-          (await pushBranch(full, (q) => askConfirm("Push", q))) ? done : null;
+        // No push, o texto só muda depois do Ok na confirmação.
+        const push = async (done: string, showRunning: () => void) => {
+          const confirm = async (question: string) => {
+            const ok = await askConfirm("Push", question);
+            if (ok) showRunning();
+            return ok;
+          };
+          return (await pushBranch(full, confirm)) ? done : null;
+        };
 
-        addAction("Fetch", "Fetching...", async () => {
+        addAction("Fetch", "Fetching...", async (showRunning) => {
+          showRunning();
           await fetchBranch(full);
           return "Fetch completed.";
         });
         if (state.kind === "publish") {
-          addAction("Publish", "Publishing...", () => push("Branch published."));
+          addAction("Publish", "Publishing...", (show) => push("Branch published.", show));
         } else if (state.kind === "tracking") {
           if (state.behind > 0) {
-            addAction(`Pull (${state.behind})`, "Pulling...", async () => {
+            addAction(`Pull (${state.behind})`, "Pulling...", async (showRunning) => {
+              showRunning();
               const count = await pullBranch(full);
               return count ? `Pulled ${count} commit(s).` : "Already up to date.";
             });
           }
-          if (state.ahead > 0) addAction(`Push (${state.ahead})`, "Pushing...", () => push("Push completed."));
+          if (state.ahead > 0) {
+            addAction(`Push (${state.ahead})`, "Pushing...", (show) => push("Push completed.", show));
+          }
         }
         toolbar.appendChild(bar);
       }
