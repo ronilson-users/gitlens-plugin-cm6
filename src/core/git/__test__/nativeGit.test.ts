@@ -281,6 +281,25 @@ describe("tags e remotes", () => {
   });
 });
 
+describe("fastForward (botão de pull)", () => {
+  it("avança a branch e grava os arquivos; divergência não muda nada", async () => {
+    await repo.createBranch("remota");
+    const tip = await commitFile("r.txt", "r\n");
+    await repo.checkoutBranch("main");
+    await repo.fastForward(tip);
+    expect(await repo.readHeadOid()).toBe(tip);
+    expect(existsSync(join(path, "r.txt"))).toBe(true);
+
+    await repo.checkoutBranch("remota");
+    const other = await commitFile("x.txt", "x\n");
+    await repo.checkoutBranch("main");
+    const head = await commitFile("m.txt", "m\n");
+    await expect(repo.fastForward(other)).rejects.toThrow("fast-forward");
+    expect(await repo.readHeadOid()).toBe(head);
+    expect(await repo.status()).toEqual([]);
+  });
+});
+
 describe("merge com conflito", () => {
   it("desfaz tudo e deixa a pasta intacta", async () => {
     await repo.createBranch("outra");
