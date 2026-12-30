@@ -3,6 +3,7 @@
 <!-- Ícone: <img src="URL_PUBLICA_DO_ICONE" alt="Ícone do Git Scope Lens" height="150" width="150" /> -->
 
 <h1>🔍 Git Scope Lens para Acode</h1>
+<img src="https://raw.githubusercontent.com/ronilson-users/screenshots-acode-public/main/assets/gitScopeLens/banner.jpeg" alt="Banner do Git Scope Lens" width="100%" />
 
 <p style="color:#9a9aa5">Recursos de Git inspirados no GitLens para o celular, direto no editor Acode.</p>
 
@@ -100,21 +101,32 @@
 
 <div style="background:#1e1e24;border:1px solid #333;border-radius:5px;padding:16px;margin:12px 0">
   <h3><span style="background:#fdf067;color:#000;border-radius:3px;padding:0 6px;margin-right:6px;font-size:12px">6</span> Editor e barra de status</h3>
-  <ul style="color:#9a9aa5">
-    <li>Blame e marcas de mudança no editor</li>
-    <li>Branch atual na barra de status</li>
-  </ul>
-</div>
+  < style="color:#9a9aa5">
+
+<    <li><b>Blame:</b> mostra quem alterou cada linha do arquivo, quando e em qual commit.
+      <ul>
+        <li>No fim da linha do cursor aparece: autor • há quanto tempo • mensagem do commit.</li>
+        <li>Na margem, cada bloco de linhas do mesmo commit ganha uma barra colorida: âmbar para alterações recentes, azul para antigas.</li>
+        <li>Toque na barra para ver os detalhes do commit (mensagem, autor, hash e data).</li>
+        <li>Ligue ou desligue com <kbd>Ctrl+Alt+B</kbd>.</li>
+      </ul>
+    </li>
+    <li><b>Marcas de mudança:</b> indicam na margem as linhas adicionadas, alteradas ou removidas. Toque em uma marca para ver o texto antigo ou descartar o trecho.</li>
+    <li><b>Barra de status:</b> mostra a branch atual.</li>
+  </ul>/div>
 
 <div style="background:#1e1e24;border:1px solid #333;border-radius:5px;padding:16px;margin:12px 0">
   <h3><span style="background:#fdf067;color:#000;border-radius:3px;padding:0 6px;margin-right:6px;font-size:12px">7</span> Git nativo</h3>
+  <p style="color:#9a9aa5">
+    O plugin escolhe o motor Git sozinho, conforme o local da pasta aberta. Não há nada para configurar.
+  </p>
   <table style="width:100%;border-collapse:collapse">
     <tr>
-      <th style="color:#fdf067;text-align:left">Pasta</th>
-      <th style="color:#9a9aa5;text-align:left">Motor Git</th>
+      <th style="color:#fdf067;text-align:left">Pasta aberta</th>
+      <th style="color:#9a9aa5;text-align:left">O que é usado</th>
     </tr>
-    <tr><td>Pastas do terminal do Acode</td><td style="color:#9a9aa5">O Git do terminal</td></tr>
-    <tr><td>Outras pastas</td><td style="color:#9a9aa5">isomorphic-git</td></tr>
+    <tr><td>Dentro do terminal do próprio Acode</td><td style="color:#9a9aa5">O Git instalado no terminal (Git nativo), com todos os recursos</td></tr>
+    <tr><td>Qualquer outra (armazenamento do celular, Termux etc.)</td><td style="color:#9a9aa5">isomorphic-git, um Git em JavaScript embutido no plugin. Sem revert e sem resolução manual de conflitos</td></tr>
   </table>
 </div>
 
