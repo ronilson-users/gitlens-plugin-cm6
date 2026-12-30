@@ -101,19 +101,16 @@
 
 <div style="background:#1e1e24;border:1px solid #333;border-radius:5px;padding:16px;margin:12px 0">
   <h3><span style="background:#fdf067;color:#000;border-radius:3px;padding:0 6px;margin-right:6px;font-size:12px">6</span> Editor e barra de status</h3>
-  < style="color:#9a9aa5">
-
-<    <li><b>Blame:</b> mostra quem alterou cada linha do arquivo, quando e em qual commit.
-      <ul>
-        <li>No fim da linha do cursor aparece: autor • há quanto tempo • mensagem do commit.</li>
-        <li>Na margem, cada bloco de linhas do mesmo commit ganha uma barra colorida: âmbar para alterações recentes, azul para antigas.</li>
-        <li>Toque na barra para ver os detalhes do commit (mensagem, autor, hash e data).</li>
-        <li>Ligue ou desligue com <kbd>Ctrl+Alt+B</kbd>.</li>
-      </ul>
-    </li>
-    <li><b>Marcas de mudança:</b> indicam na margem as linhas adicionadas, alteradas ou removidas. Toque em uma marca para ver o texto antigo ou descartar o trecho.</li>
-    <li><b>Barra de status:</b> mostra a branch atual.</li>
-  </ul>/div>
+  <ul style="color:#9a9aa5">
+    <li>Blame no fim da linha do cursor: autor • há quanto tempo • mensagem do commit</li>
+    <li>Barras de blame na margem, uma por bloco de commit (âmbar = recente, azul = antigo)</li>
+    <li>Toque na barra para ver mensagem, autor, hash e data do commit</li>
+    <li>Ligar ou desligar o blame com <kbd>Ctrl+Alt+B</kbd></li>
+    <li>Marcas de mudança nas linhas adicionadas, alteradas e removidas</li>
+    <li>Toque na marca para ver o texto antigo ou descartar o trecho</li>
+    <li>Branch atual na barra de status</li>
+  </ul>
+</div>
 
 <div style="background:#1e1e24;border:1px solid #333;border-radius:5px;padding:16px;margin:12px 0">
   <h3><span style="background:#fdf067;color:#000;border-radius:3px;padding:0 6px;margin-right:6px;font-size:12px">7</span> Git nativo</h3>
@@ -125,8 +122,8 @@
       <th style="color:#fdf067;text-align:left">Pasta aberta</th>
       <th style="color:#9a9aa5;text-align:left">O que é usado</th>
     </tr>
-    <tr><td>Dentro do terminal do próprio Acode</td><td style="color:#9a9aa5">O Git instalado no terminal (Git nativo), com todos os recursos</td></tr>
-    <tr><td>Qualquer outra (armazenamento do celular, Termux etc.)</td><td style="color:#9a9aa5">isomorphic-git, um Git em JavaScript embutido no plugin. Sem revert e sem resolução manual de conflitos</td></tr>
+    <tr><td>Terminal Public do Acode (ex.: <code>/public</code>)</td><td style="color:#9a9aa5">O Git instalado no terminal (Git nativo), com todos os recursos</td></tr>
+    <tr><td>Termux (ex.: <code>/data/data/com.termux/files/home</code>)</td><td style="color:#9a9aa5">isomorphic-git, um Git em JavaScript embutido no plugin. Sem revert e sem resolução manual de conflitos</td></tr>
   </table>
 </div>
 

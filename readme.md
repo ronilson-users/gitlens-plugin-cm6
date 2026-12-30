@@ -129,19 +129,16 @@
 
 <div style="background:#1e1e24;border:1px solid #333;border-radius:5px;padding:19px;margin:12px 0">
   <h3><span style="background:#0966def5;color:#fff;border-radius:3px;padding:0 9px;margin-right:9px;font-size:12px">6</span> Editor and Status Bar</h3>
-  < style="color:#9a9aa5">
-
-<    <li><b>Blame:</b> shows who changed each line of the file, when, and in which commit.
-      <ul>
-        <li>The end of the cursor line shows: author • how long ago • commit message.</li>
-        <li>In the gutter, each block of lines from the same commit gets a colored bar: amber for recent changes, blue for old ones.</li>
-        <li>Tap a bar to see the commit details (message, author, hash and date).</li>
-        <li>Turn it on or off with <kbd>Ctrl+Alt+B</kbd>.</li>
-      </ul>
-    </li>
-    <li><b>Change markers:</b> flag added, modified and removed lines in the gutter. Tap a marker to see the old text or discard that change.</li>
-    <li><b>Status bar:</b> shows the current branch.</li>
-  </ul>/div>
+  <ul style="color:#9a9aa5">
+    <li>Blame at the end of the cursor line: author • how long ago • commit message</li>
+    <li>Blame bars in the gutter, one per commit block (amber = recent, blue = old)</li>
+    <li>Tap a bar to see the commit message, author, hash and date</li>
+    <li>Turn blame on or off with <kbd>Ctrl+Alt+B</kbd></li>
+    <li>Change markers for added, modified and removed lines</li>
+    <li>Tap a marker to see the old text or discard the change</li>
+    <li>Current branch in the status bar</li>
+  </ul>
+</div>
 
 <div style="background:#1e1e24;border:1px solid #333;border-radius:5px;padding:19px;margin:12px 0">
   <h3><span style="background:#0966def5;color:#fff;border-radius:3px;padding:0 9px;margin-right:9px;font-size:12px">7</span> Native Git</h3>
@@ -153,8 +150,8 @@
       <th style="color:#0966def5;text-align:left">Open folder</th>
       <th style="color:#9a9aa5;text-align:left">What is used</th>
     </tr>
-    <tr><td>Inside Acode’s own terminal</td><td style="color:#9a9aa5">The Git installed in the terminal (native Git), with all features</td></tr>
-    <tr><td>Anywhere else (phone storage, Termux, etc.)</td><td style="color:#9a9aa5">isomorphic-git, a JavaScript Git bundled with the plugin. No revert and no manual conflict resolution</td></tr>
+    <tr><><tAcode Public terminal (e.g. <code>/public</code>)</td>d style="color:#9a9aa5">The Git installed in the terminal (native Git), with all features</td></tr>
+    <tr><><tTermux (e.g. <code>/data/data/com.termux/files/home</code>)</td>d style="color:#9a9aa5">isomorphic-git, a JavaScript Git bundled with the plugin. No revert and no manual conflict resolution</td></tr>
   </table>
 </div>
 
