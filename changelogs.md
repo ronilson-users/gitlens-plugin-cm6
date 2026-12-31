@@ -29,3 +29,5 @@ First release.
 - Current branch in the status bar.
 - Native Git in Acode terminal folders, isomorphic-git elsewhere.
 - Read-only MCP tools for AI assistants.
+
+## v1.0.1
