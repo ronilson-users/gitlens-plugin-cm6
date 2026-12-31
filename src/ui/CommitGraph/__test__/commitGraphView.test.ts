@@ -130,6 +130,7 @@ describe("commitGraphView", () => {
     const container = document.createElement("div");
     await createCommitGraphView(container).load({
       ...repo,
+      currentBranch: async () => "main",
       syncState: async () => ({
         label: "main",
         detached: false,
@@ -142,13 +143,13 @@ describe("commitGraphView", () => {
         },
       }),
     });
-    // A contagem vai na badge da branch atual; a seta solta não se repete.
+    // A contagem vai na badge da branch atual; a seta solta só fica nas outras linhas.
     expect(
       [...container.querySelectorAll(".badge__count")].map(
         (m) => m.textContent,
       ),
     ).toEqual(["↑1 ↓1"]);
-    expect(container.querySelectorAll("b")).toHaveLength(0);
+    expect([...container.querySelectorAll("b")].map((m) => m.textContent)).toEqual(["↓"]);
     expect(container.textContent).toContain("↑1 to push · ↓1 to pull");
   });
 
