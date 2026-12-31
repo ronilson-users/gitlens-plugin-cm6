@@ -62,7 +62,7 @@ import { getActiveFolder, setActiveFolder } from "../core/watchers/activeFolder"
 import { watchFolders } from "./folderEvents";
 import { notifyWarning } from "./notify";
 import { isBusy } from "../core/git/busy";
-import { ICON_REPO, ICON_CHECK, ICON_BRANCH, ICON_FOLDER } from "./icons";
+import { ICON_REPO, ICON_CHECK, ICON_BRANCH } from "./icons";
 
 function iconSpan(svg: string, className: string): HTMLElement {
   const span = document.createElement("span");
@@ -79,17 +79,7 @@ export function mountRepositoriesTile(tile: Tile): { unsubscribe: () => void } {
   function render(): void {
     const folders = window.addedFolder ?? [];
     const active = getActiveFolder()?.url;
-    tile.setBadge(folders.length > 1 ? String(folders.length) : null);
-
-    const header = document.createElement("div");
-    header.className = "gl-repos__header";
-
-    const chevron = iconSpan(ICON_FOLDER, "gl-repos__icon gl-repos__icon--header");
-    const title = document.createElement("span");
-    title.className = "gl-repos__title";
-    title.textContent = `REPOSITORIES (${folders.length})`;
-
-    header.append(chevron, title);
+    tile.setBadge(folders.length ? String(folders.length) : null);
 
     const list = document.createElement("ul");
     list.className = "gl-repos__list";
@@ -129,7 +119,7 @@ export function mountRepositoriesTile(tile: Tile): { unsubscribe: () => void } {
       list.append(li);
     }
 
-    root.replaceChildren(header, list);
+    root.replaceChildren(list);
 
     if (folders.length === 0) {
       const empty = document.createElement("div");

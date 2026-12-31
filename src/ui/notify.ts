@@ -9,6 +9,7 @@
 // mensagem técnica do isomorphic-git direto pro usuário.
 
 import { classifyGitError } from "../core/git/gitErrors";
+import { settingsStore } from "../utils/settingsStore";
 import {
   ICON_SUCCESS,
   ICON_INFO,
@@ -57,8 +58,25 @@ function getStack(): HTMLDivElement {
   return stackEl;
 }
 
+// Manda o aviso para a central de notificações do Acode, onde ele fica
+// registrado. false = use o toast do plugin (opção desligada, aviso de
+// "warning" ou Acode sem a API, anterior à versão 954).
+function register(kind: ToastKind, message: string): boolean {
+  if (kind === "warning") return false;
+  try {
+    const app = (globalThis as any).acode;
+    if (!app?.pushNotification || !settingsStore.get("enableNotifications")) return false;
+    app.pushNotification("Git Scope Lens", message, { type: kind });
+    return true;
+  } catch (err) {
+    console.warn("[notify] pushNotification failed:", err);
+    return false;
+  }
+}
+
 function show(kind: ToastKind, message: string): void {
   const text = message.trim() || "Operação concluída";
+  if (register(kind, text)) return;
   const stack = getStack();
 
   // Evita empilhar toasts demais na tela ao mesmo tempo — remove o

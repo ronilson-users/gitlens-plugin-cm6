@@ -31,60 +31,6 @@ function line(className: string, text: string): HTMLElement {
   return el;
 }
 
-function iconButton(
-  label: string,
-  glyph: string,
-  onClick: () => void,
-): HTMLButtonElement {
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "gl-worktree__action";
-  btn.setAttribute("aria-label", label);
-  btn.title = label;
-  btn.textContent = glyph;
-  btn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    onClick();
-  });
-  return btn;
-}
-
-function renderHeader(
-  count: number,
-  onToggle: () => void,
-  onReload: () => void,
-): HTMLElement {
-  const header = document.createElement("div");
-  header.className = "gl-worktree__header";
-
-  const chevron = iconButton("Collapse worktrees", "⌄", onToggle);
-  chevron.classList.add("gl-worktree__section-chevron");
-
-  const title = line("gl-worktree__title", `WORKTREES (${count})`);
-
-  const actions = document.createElement("div");
-  actions.className = "gl-worktree__actions";
-  actions.append(
-    iconButton("Add worktree", "+", () => {
-      void navigator.clipboard?.writeText(ADD_COMMAND);
-    }),
-    iconButton("Refresh", "↻", onReload),
-    iconButton("Open in new window", "❐", () => {
-      /* hook into your tile/window manager */
-      window.toast?.("New Windows.", 3000);
-    }),
-    iconButton("More actions", "…", () => {
-      /* open context menu */
-      window.toast?.(" More Actiosn.", 3000);
-
-      // TODO nao sei se o Acode permit abrir outra
-    }),
-  );
-
-  header.append(chevron, title, actions);
-  return header;
-}
-
 function renderSync(wt: WorktreeInfo): HTMLElement | null {
   if (!wt.upstream) return null;
   const parts: string[] = [];
@@ -200,7 +146,6 @@ export function mountWorktreeTile(
 
   let disposed = false;
   let token = 0;
-  let collapsed = false;
 
   async function reload(): Promise<void> {
     const mine = ++token;
@@ -225,19 +170,11 @@ export function mountWorktreeTile(
         body.append(renderCopyableCommand());
       }
 
-      const header = renderHeader(
-        items.length,
-        () => {
-          collapsed = !collapsed;
-          body.style.display = collapsed ? "none" : "";
-          root.dataset.collapsed = String(collapsed);
-        },
-        () => void reload(),
-      );
-
-      root.replaceChildren(header, body);
+      tile.setBadge(String(items.length));
+      root.replaceChildren(body);
     } catch (err) {
       if (disposed || mine !== token) return;
+      tile.setBadge(null);
       console.warn("[Git Scope Lens] worktrees:", err);
       const message = err instanceof Error ? err.message : String(err);
       root.replaceChildren(
@@ -246,11 +183,19 @@ export function mountWorktreeTile(
     }
   }
 
+  tile.setMenu(() => [
+    {
+      label: "Copy add command",
+      run: () => void navigator.clipboard?.writeText(ADD_COMMAND),
+    },
+    { label: "Refresh", run: () => void reload() },
+  ]);
+  // Carrega já na montagem para o contador aparecer com a tile fechada.
+  void reload();
+
   // Reload every time the tile is opened: picks up changes from Termux.
   let observer: IntersectionObserver | null = null;
-  if (typeof IntersectionObserver === "undefined") {
-    void reload();
-  } else {
+  if (typeof IntersectionObserver !== "undefined") {
     let wasVisible = false;
     observer = new IntersectionObserver((entries) => {
       const visible = entries[entries.length - 1]?.isIntersecting ?? false;

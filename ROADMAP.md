@@ -34,12 +34,20 @@ Itens marcados já existem no código. Itens sem marca faltam ou ainda não fora
 
 ### 2. Mudanças em andamento (WIP)
 - [x] Linha de WIP no topo do grafo
-- [x] Stage, unstage, discard e stash pelo 
+- [x] Stage, unstage, discard e stash pela linha de WIP
 - [x] Linhas adicionadas e removidas
 - [x] Comparar branches e commits pelo grafo
+- [ ] Commitar vários arquivos pela linha de WIP (marcar arquivos, mensagem e Commit)
+
+### Redesenho do Commit Graph (prioridade em avaliação)
+- [ ] Badges no lugar das etiquetas, com ícone e cor da linha (sem montar HTML com nomes do repositório)
+- [ ] Branch local e remota na mesma badge, com nuvem e ↑ ↓
+- [ ] Linha compacta, com o avatar como nó do grafo
+- [ ] Working Changes com círculo tracejado ligado ao HEAD
+- [ ] Stashes no grafo
 
 ### 3. Conflitos
-- [ ] Resolução manual de merge, cherry-pick e rebase
+- [x] Resolução manual de merge, cherry-pick e rebase
 
 
 ### 4. Busca e visualização
@@ -58,8 +66,8 @@ Ativar ou desativar:
 - [x] Blame no fim da linha
 - [x] Marcas de mudança no editor
 - [x] Fotos dos autores
-- [ ] Status bar (a opção aparece, mas não há leitura dela no código)
-- [ ] Notificações (a opção aparece, mas não há leitura dela no código)
+- [x] Status bar (esconde o rodapé do painel)
+- [x] Notificações (desligado, os avisos usam só o toast do plugin)
 - [ ] Ferramentas MCP (criar opção para permitir ou não a leitura do repositório pela IA)
 - [ ] Fetch automático (desligado por padrão)
 

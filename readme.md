@@ -2,7 +2,9 @@
 
 <!-- Ícone: <img src="URL_PUBLICA_DO_ICONE" alt="Git Scope Lens icon" height="150" width="150" /> -->
 
-<h1>🔍 Git Scope Lens for Acode</h1>
+<h1>Git Scope Lens </h1>
+<img src="https://raw.githubusercontent.com/ronilson-users/screenshots-acode-public/main/assets/gitScopeLens/banner.jpeg" alt="Git Scope Lens banner" width="100%" />
+<h3>🔍 Git Scope Lens for Acode</h3>
 
 <p style="color:#9a9aa5">GitLens-inspired Git features for mobile, right inside the Acode editor.</p>
 
@@ -128,20 +130,28 @@
 <div style="background:#1e1e24;border:1px solid #333;border-radius:5px;padding:19px;margin:12px 0">
   <h3><span style="background:#0966def5;color:#fff;border-radius:3px;padding:0 9px;margin-right:9px;font-size:12px">6</span> Editor and Status Bar</h3>
   <ul style="color:#9a9aa5">
-    <li>Blame and change markers in the editor</li>
+    <li>Blame at the end of the cursor line: author • how long ago • commit message</li>
+    <li>Blame bars in the gutter, one per commit block (amber = recent, blue = old)</li>
+    <li>Tap a bar to see the commit message, author, hash and date</li>
+    <li>Turn blame on or off with <kbd>Ctrl+Alt+B</kbd></li>
+    <li>Change markers for added, modified and removed lines</li>
+    <li>Tap a marker to see the old text or discard the change</li>
     <li>Current branch in the status bar</li>
   </ul>
 </div>
 
 <div style="background:#1e1e24;border:1px solid #333;border-radius:5px;padding:19px;margin:12px 0">
   <h3><span style="background:#0966def5;color:#fff;border-radius:3px;padding:0 9px;margin-right:9px;font-size:12px">7</span> Native Git</h3>
+  <p style="color:#9a9aa5">
+    The plugin picks the Git engine by itself, based on where the open folder is. There is nothing to configure.
+  </p>
   <table style="width:100%;border-collapse:collapse">
     <tr>
-      <th style="color:#0966def5;text-align:left">Folder</th>
-      <th style="color:#9a9aa5;text-align:left">Git engine</th>
+      <th style="color:#0966def5;text-align:left">Open folder</th>
+      <th style="color:#9a9aa5;text-align:left">What is used</th>
     </tr>
-    <tr><td>Acode terminal folders</td><td style="color:#9a9aa5">The terminal’s Git</td></tr>
-    <tr><td>Other folders</td><td style="color:#9a9aa5">isomorphic-git</td></tr>
+    <tr><><tAcode Public terminal (e.g. <code>/public</code>)</td>d style="color:#9a9aa5">The Git installed in the terminal (native Git), with all features</td></tr>
+    <tr><><tTermux (e.g. <code>/data/data/com.termux/files/home</code>)</td>d style="color:#9a9aa5">isomorphic-git, a JavaScript Git bundled with the plugin. No revert and no manual conflict resolution</td></tr>
   </table>
 </div>
 
@@ -220,12 +230,6 @@
     Blame Diagnose, Toggle Change Marks and Change Marks (compare with index / HEAD).
   </p>
 </div>
-
-### 💰 Contribute Financially
-
-
-
-### ⭐ Star on GitHub
 
 
 

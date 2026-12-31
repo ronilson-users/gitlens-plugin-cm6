@@ -1,7 +1,7 @@
-/* ============================================================
+/* ========================================
    IDENTIDADE VISUAL - GitLens Style Roni
    Inspirado no GitLens + GitHub Dark
-   ============================================================ */
+   ===================================== */
 
 :root {
   /* --- Semânticas de Ação (Brand) --- */
@@ -45,12 +45,11 @@
   --border-muted: rgba(240, 246, 252, 0.1);
 
   /* Textos */
-
   --text-link: #58a6ff;
   --text-link-hover: #79c0ff;
 
   --text-primary: #c9d1d9;
-  --text-secondary: #bec8d3;
+  --text-secondary: #8b8b8b;
   --text-muted: #8b949e;
 
   --border-color: #30363d;
@@ -133,5 +132,3 @@
   --transition-slow: 300ms ease;
 }
 
-
-// <button type="button" class="gl-btn gl-btn--secondary gl-changes-toolbar__stage-all">Add all</button>

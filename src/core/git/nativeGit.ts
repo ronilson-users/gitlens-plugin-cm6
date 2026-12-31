@@ -148,6 +148,19 @@ async function rebaseStep(dir: string, a: GitAuthor, flag: "--continue" | "--ski
   return state ? "conflicts" : native.readHeadOid(dir);
 }
 
+// O grafo manda o OID; a mensagem usa o nome da branch que aponta para ele.
+// Devolve "-m ..." ou "" para ficar a mensagem padrão do Git.
+async function mergeMessage(dir: string, theirs: string): Promise<string> {
+  if (!/^[0-9a-f]{40}$/.test(theirs)) return "";
+  const names = await sh(
+    dir,
+    `git for-each-ref --points-at ${q(theirs)} --format='%(refname:lstrip=2)' refs/heads refs/remotes`,
+  );
+  const name = names.split("\n").find((n) => n && !n.endsWith("/HEAD"));
+  const current = await native.currentBranch(dir);
+  return name && current ? `-m ${q(`Merge ${name} into ${current}`)}` : "";
+}
+
 const native: Record<string, (dir: string, ...args: any[]) => Promise<unknown>> = {
   getAuthor: async (dir) => {
     const get = (key: string) => sh(dir, `git config ${key}`).then((s) => s.trim(), () => "");
@@ -220,12 +233,13 @@ const native: Record<string, (dir: string, ...args: any[]) => Promise<unknown>> 
   mergeInto: async (dir, theirs: string, a: GitAuthor) => {
     const t = q(theirs);
     const who = `-c user.name=${q(a.name)} -c user.email=${q(a.email)}`;
+    const message = await mergeMessage(dir, theirs);
     // Com conflito, desfaz o merge para não deixar a pasta pela metade.
     const output = await sh(
       dir,
       `if git merge-base --is-ancestor ${t} HEAD; then echo up-to-date; ` +
         `else kind=merged; git merge-base --is-ancestor HEAD ${t} && kind=fast-forward; ` +
-        `if git ${who} merge -q --no-edit ${t} >/dev/null 2>&1; then echo $kind; ` +
+        `if git ${who} merge -q --no-edit ${message} ${t} >/dev/null 2>&1; then echo $kind; ` +
         `else files=$(git diff --name-only --diff-filter=U | tr '\\n' ' '); ` +
         `git merge --abort 2>/dev/null; echo "FALHOU:$files"; fi; fi`,
     );
@@ -309,9 +323,10 @@ const native: Record<string, (dir: string, ...args: any[]) => Promise<unknown>> 
     if (dirty.trim()) throw new Error("Commit or stash your changes before merging.");
     if (await isAncestor(dir, theirs, "HEAD")) return "up-to-date";
     const forward = await isAncestor(dir, "HEAD", theirs);
+    const message = await mergeMessage(dir, theirs);
     const output = await sh(
       dir,
-      `git ${identity(a)} merge -q --no-edit ${q(theirs)} >/dev/null 2>&1 || echo FALHOU`,
+      `git ${identity(a)} merge -q --no-edit ${message} ${q(theirs)} >/dev/null 2>&1 || echo FALHOU`,
     );
     if (output.trim() !== "FALHOU") return forward ? "fast-forward" : "merged";
     if (await native.mergeState(dir)) return "conflicts";

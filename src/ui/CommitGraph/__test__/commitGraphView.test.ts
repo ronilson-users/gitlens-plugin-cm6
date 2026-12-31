@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { createCommitGraphView, loadGraph, type GraphSource } from "../commitGraphView";
+import {
+  createCommitGraphView,
+  loadGraph,
+  type GraphSource,
+} from "../commitGraphView";
 
 const c = (oid: string, timestamp: number, ...parent: string[]) => ({
   oid,
@@ -35,7 +39,7 @@ describe("commitGraphView", () => {
   it("desenha uma linha por commit", async () => {
     const container = document.createElement("div");
     await createCommitGraphView(container).load(repo);
-    expect(container.querySelectorAll("svg")).toHaveLength(3);
+    expect(container.querySelectorAll("svg[data-graph]")).toHaveLength(3);
     expect(container.textContent).toContain("commit f");
   });
 
@@ -49,18 +53,18 @@ describe("commitGraphView", () => {
     };
 
     type("commit f");
-    expect(container.querySelectorAll("svg")).toHaveLength(1);
-    expect(container.querySelectorAll("path")).toHaveLength(0);
+    expect(container.querySelectorAll("svg[data-graph]")).toHaveLength(1);
+    expect(container.querySelectorAll("svg[data-graph] path")).toHaveLength(0);
     expect(container.textContent).toContain("1 of 3 commits");
 
     type("");
-    expect(container.querySelectorAll("svg")).toHaveLength(3);
+    expect(container.querySelectorAll("svg[data-graph]")).toHaveLength(3);
   });
 
   it("abre e fecha os detalhes ao tocar no commit", async () => {
     const container = document.createElement("div");
     await createCommitGraphView(container).load(repo);
-    const line = container.querySelector("svg")!.parentElement!;
+    const line = container.querySelector("svg[data-graph]")!.parentElement!;
 
     line.click();
     await Promise.resolve();
@@ -73,10 +77,12 @@ describe("commitGraphView", () => {
   it("mostra o diff ao tocar no arquivo", async () => {
     const container = document.createElement("div");
     await createCommitGraphView(container).load(repo);
-    container.querySelector("svg")!.parentElement!.click();
+    container.querySelector("svg[data-graph]")!.parentElement!.click();
     await Promise.resolve();
 
-    const name = [...container.querySelectorAll("span")].find((s) => s.textContent === "src/x.ts")!;
+    const name = [...container.querySelectorAll("span")].find(
+      (s) => s.textContent === "src/x.ts",
+    )!;
     name.parentElement!.click();
     await Promise.resolve();
     expect(container.textContent).toContain("- antigo");
@@ -95,9 +101,13 @@ describe("commitGraphView", () => {
 
     const container = document.createElement("div");
     await createCommitGraphView(container).load(withMeta);
-    expect(container.textContent).toContain("● main");
-    expect(container.textContent).toContain("🏷 v1");
-    expect(container.textContent).not.toContain("● feature");
+    const badges = (kind: string) =>
+      [
+        ...container.querySelectorAll(`[data-badge="${kind}"] .badge__label`),
+      ].map((b) => b.textContent);
+    expect(badges("current")).toEqual(["main"]);
+    expect(badges("tag")).toEqual(["v1"]);
+    expect(badges("current")).not.toContain("feature");
   });
 
   it("inclui os commits do upstream com a etiqueta dele", async () => {
@@ -106,7 +116,8 @@ describe("commitGraphView", () => {
     const { rows, refs } = await loadGraph(
       {
         ...repo,
-        log: async (options) => (options?.ref === ref ? [r, b, a] : repo.log(options)),
+        log: async (options) =>
+          options?.ref === ref ? [r, b, a] : repo.log(options),
         upstream: async () => ({ name: "origin/main", ref }),
       },
       50,
@@ -119,13 +130,26 @@ describe("commitGraphView", () => {
     const container = document.createElement("div");
     await createCommitGraphView(container).load({
       ...repo,
+      currentBranch: async () => "main",
       syncState: async () => ({
         label: "main",
         detached: false,
-        sync: { kind: "tracking", ahead: 1, behind: 1, aheadOids: ["b"], behindOids: ["f"] },
+        sync: {
+          kind: "tracking",
+          ahead: 1,
+          behind: 1,
+          aheadOids: ["b"],
+          behindOids: ["f"],
+        },
       }),
     });
-    expect([...container.querySelectorAll("b")].map((m) => m.textContent)).toEqual(["↓", "↑"]);
+    // A contagem vai na badge da branch atual; a seta solta só fica nas outras linhas.
+    expect(
+      [...container.querySelectorAll(".badge__count")].map(
+        (m) => m.textContent,
+      ),
+    ).toEqual(["↑1 ↓1"]);
+    expect([...container.querySelectorAll("b")].map((m) => m.textContent)).toEqual(["↓"]);
     expect(container.textContent).toContain("↑1 to push · ↓1 to pull");
   });
 
@@ -133,7 +157,11 @@ describe("commitGraphView", () => {
     const container = document.createElement("div");
     await createCommitGraphView(container).load({
       ...repo,
-      syncState: async () => ({ label: "main", detached: false, sync: { kind: "publish" } }),
+      syncState: async () => ({
+        label: "main",
+        detached: false,
+        sync: { kind: "publish" },
+      }),
     });
     expect(container.textContent).toContain("Branch not published");
   });

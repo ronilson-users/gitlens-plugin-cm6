@@ -7,6 +7,7 @@ import type { ChangedFile, CommitInfo, GitRepo } from "../../core/git/gitRepo";
 import type { SyncState } from "../../core/git/syncState";
 import { groupContributors } from "../../core/git/contributors";
 import { createAvatar } from "../avatar";
+import { createBadge } from "../badge";
 import { copyToClipboard } from "../commitItem";
 import { askConfirm } from "../confirmDialog";
 import { fetchBranch } from "../../core/git/fetchBranch";
@@ -39,12 +40,16 @@ interface RowLabels {
   detachedHead: boolean;
   /** ↑ para enviar, ↓ para receber. */
   mark: "↑" | "↓" | null;
+  /** Upstream da branch atual, ex.: "origin/main". */
+  upstream: string | null;
+  /** Quanto a branch atual está à frente/atrás, ex.: "↑1 ↓2". */
+  count: string;
 }
 
 const PAGE_SIZE = 30;
 const ROW_H = 44;
 const LANE_W = 14;
-const AVATAR_ROW = 24;
+const AVATAR_ROW = 30;
 const AVATAR_DETAILS = 28;
 const COLORS = ["#4a9eff", "#f06c8a", "#3ccb7f", "#e2b93d", "#b07cff", "#ff8c42"];
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -94,6 +99,7 @@ export async function loadGraph(repo: GraphSource, depth: number) {
     current,
     branches,
     sync,
+    upstream: upstream?.ref.startsWith("refs/remotes/") ? upstream.name : null,
     headOid: logs[0][0]?.oid ?? null,
     hasMore: commits.length > depth || logs.some((l) => l.length === depth),
   };
@@ -109,6 +115,9 @@ async function settle<T>(run: () => Promise<T> | undefined, fallback: T): Promis
 }
 
 /** Resumo do topo; "" quando não há o que dizer (HEAD solto, sem commits). */
+/** Arquivos já lidos por linha de WIP. */
+const readCache = new WeakMap<HTMLElement, Map<string, Awaited<ReturnType<GraphSource["fileVersions"]>>>>();
+
 /** Linha de WIP: só aparece quando há mudanças; o toque lista os arquivos. */
 async function showWip(
   repo: GraphSource,
@@ -125,13 +134,24 @@ async function showWip(
 
   // As ações precisam do repositório inteiro.
   const full = repo as GitRepo;
+  // Stage não muda o conteúdo: o que já foi lido serve ao redesenhar.
+  // Vale enquanto a caixa existir; cada carregamento do grafo cria outra.
+  const cache = readCache.get(box) ?? new Map<string, Awaited<ReturnType<GraphSource["fileVersions"]>>>();
+  readCache.set(box, cache);
   let busy = false;
+  // Gravações de stage ainda na fila.
+  let pending: Promise<void> = Promise.resolve();
+  let queued = 0;
+  let failed = false;
+  let commitButton: HTMLButtonElement | null = null;
   /** Roda uma ação por vez e redesenha a lista, que continua aberta. */
   const act = async (run: () => Promise<unknown>) => {
     if (busy) return;
     busy = true;
     try {
-      await run();
+      // Commit, stash e discard só depois que o index estiver em dia.
+      await pending;
+      if (!failed) await run();
     } catch (err) {
       console.error("[CommitGraph] WIP action failed:", err);
       notifyError((err as Error).message);
@@ -144,13 +164,21 @@ async function showWip(
   const line = el("div", "display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;");
   line.setAttribute("role", "button");
   line.setAttribute("aria-expanded", "false");
+  const summary = el("span", "font-size:13px;opacity:0.6;", `${files.length} file(s) · ${staged} staged`);
+  summary.style.display = "block";
+  const chevron = el("span", "margin-left:6px;opacity:0.6;", open ? "▾" : "▸");
+  const heading = el("div", "font-weight:600;", "Working changes");
+  heading.appendChild(chevron);
+  const headText = el("div", "flex:1;min-width:0;");
+  headText.append(heading, summary);
   line.append(
     el("span", "width:10px;height:10px;border-radius:50%;border:2px dashed currentColor;flex:none;"),
-    el("span", "font-weight:600;", "Working changes (WIP)"),
-    el("span", "font-size:13px;opacity:0.6;", `${files.length} file(s) · ${staged} staged`),
+    headText,
   );
 
-  const list = el("div", "padding:0 12px 8px 34px;");
+  const list = el("div", "padding:0 10px 8px;");
+  // Commit (ação principal) e Stash (secundária) na mesma linha.
+  const buttons = el("div", "display:flex;gap:8px;margin-bottom:4px;");
   list.setAttribute("data-line-stats", "");
   list.hidden = !open;
   line.setAttribute("aria-expanded", String(open));
@@ -168,22 +196,23 @@ async function showWip(
         document.dispatchEvent(new Event("gl:stash-changed"));
       }),
     );
-    list.appendChild(stash);
+    buttons.appendChild(stash);
   }
 
   /** Um por arquivo; só roda quando a lista é aberta. */
-  if (staged && repo.getAuthor) {
+  if (repo.getAuthor) {
     const message = el(
       "input",
       "width:100%;box-sizing:border-box;padding:8px;margin:6px 0;border-radius:6px;" +
         "border:1px solid var(--border-color);background:var(--primary-color);color:var(--primary-text-color);",
     ) as HTMLInputElement;
-    message.placeholder = `Message for ${staged} staged file(s)`;
+    message.placeholder = "Commit message...";
     // A lista é redesenhada a cada ação: o rascunho fica guardado na caixa.
     message.value = box.dataset.message ?? "";
     message.addEventListener("input", () => (box.dataset.message = message.value));
 
-    const commit = actionButton("Commit");
+    const commit = actionButton(staged ? `Commit (${staged})` : "Commit");
+    commit.disabled = !staged;
     commit.addEventListener("click", () =>
       void act(async () => {
         const text = message.value.trim();
@@ -204,7 +233,79 @@ async function showWip(
         onCommit?.();
       }),
     );
-    list.append(message, commit);
+    commit.style.cssText += "flex:1;background:#4a9eff;border-color:#4a9eff;color:#fff;font-weight:600;";
+    list.appendChild(message);
+    buttons.prepend(commit);
+    commitButton = commit;
+  }
+  list.appendChild(buttons);
+
+  // Marcar é fazer stage, mas a tela não espera: muda na hora e grava em fila.
+  // Redesenhar a cada toque relia o status do repositório inteiro e travava.
+  const stage = (file: (typeof files)[number]) =>
+    // Arquivo apagado do disco sai do index.
+    file.workdir === 0 ? full.remove(file.filepath) : full.add(file.filepath);
+  const checkbox = (label: string, change: (on: boolean) => void) => {
+    const input = el("input", "width:18px;height:18px;margin:0;flex:none;") as HTMLInputElement;
+    input.type = "checkbox";
+    input.setAttribute("aria-label", label);
+    input.addEventListener("change", () => change(input.checked));
+    return input;
+  };
+
+  // Sem caixa por arquivo: o menu ⋮ faz um a um e o rótulo mostra o estado.
+  const marks: { file: (typeof files)[number]; item: HTMLElement }[] = [];
+  const selectAllBox = checkbox("Select all", (on) => mark(files, on));
+  const selectAll = el("label", "display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13px;");
+  selectAll.append(selectAllBox, "Select all");
+  list.appendChild(selectAll);
+
+  const syncMarks = () => {
+    // Barra à esquerda: verde = staged, amarela = só parte.
+    for (const { file, item } of marks) {
+      const state = !file.staged ? "" : file.unstaged ? "partly staged" : "staged";
+      item.title = state;
+      item.style.borderLeftColor = !state ? "transparent" : file.unstaged ? "#e2b93d" : "#3fb950";
+    }
+    const marked = files.filter((f) => f.staged).length;
+    const complete = files.filter((f) => f.staged && !f.unstaged).length;
+    selectAllBox.checked = complete === files.length;
+    selectAllBox.indeterminate = marked > 0 && complete < files.length;
+    summary.textContent = `${files.length} file(s) · ${marked} staged${queued ? " · saving…" : ""}`;
+    if (commitButton) {
+      commitButton.textContent = marked ? `Commit (${marked})` : "Commit";
+      commitButton.disabled = !marked;
+      commitButton.style.opacity = marked ? "1" : "0.45";
+    }
+  };
+
+  const enqueue = (run: () => Promise<unknown>) => {
+    queued++;
+    // Em sequência: a escrita via SAF não gosta de acessos simultâneos.
+    pending = pending
+      .then(run)
+      .then(() => undefined)
+      .catch((err) => {
+        console.error("[CommitGraph] stage failed:", err);
+        notifyError((err as Error).message);
+        failed = true;
+      })
+      .then(async () => {
+        if (--queued > 0) return;
+        // Deu erro: a tela volta a mostrar o que ficou gravado.
+        if (failed) await showWip(repo, box, true, onCommit);
+        else syncMarks();
+      });
+  };
+
+  function mark(targets: typeof files, on: boolean): void {
+    for (const file of targets) {
+      if (on ? !file.unstaged : !file.staged) continue;
+      file.staged = on;
+      file.unstaged = !on;
+      enqueue(() => (on ? stage(file) : full.unstage(file.filepath)));
+    }
+    syncMarks();
   }
 
   /** Um por arquivo; só roda quando a lista é aberta. */
@@ -213,59 +314,79 @@ async function showWip(
 
   for (const file of files) {
     const { symbol, color } = getStatusSymbolAndColor(file.key);
-    const item = el("div", "display:flex;align-items:center;gap:8px;padding:4px 0;word-break:break-all;");
+    const item = el("div", "display:flex;align-items:center;gap:8px;padding:4px 0 4px 6px;border-left:3px solid transparent;");
 
-    const actions: FileMenuItem[] = [];
-    if (file.unstaged) {
-      actions.push({
-        label: "Stage",
-        // Arquivo apagado do disco sai do index.
-        run: () => void act(() => (file.workdir === 0 ? full.remove(file.filepath) : full.add(file.filepath))),
-      });
-    }
-    if (file.staged) {
-      actions.push({ label: "Unstage", run: () => void act(() => full.unstage(file.filepath)) });
-    } else {
-      // Com algo no stage, o discard voltaria ao HEAD e perderia o stage junto.
-      actions.push({
-        label: "Discard changes",
-        run: () =>
-          void act(async () => {
-            const question = `Discard changes in "${file.filepath}"? This cannot be undone.`;
-            if (await askConfirm("Discard changes", question)) {
-              await full.discardChanges(file.filepath, file.head === 0);
-            }
-          }),
-      });
-    }
+    // Montado no toque: o stage pode ter mudado sem redesenhar.
+    const menuActions = (): FileMenuItem[] => {
+      const actions: FileMenuItem[] = [];
+      if (file.unstaged) {
+        actions.push({
+          label: "Stage",
+          run: () => mark([file], true),
+        });
+      }
+      if (file.staged) {
+        actions.push({ label: "Unstage", run: () => mark([file], false) });
+      } else {
+        // Com algo no stage, o discard voltaria ao HEAD e perderia o stage junto.
+        actions.push({
+          label: "Discard changes",
+          run: () =>
+            void act(async () => {
+              const question = `Discard changes in "${file.filepath}"? This cannot be undone.`;
+              if (await askConfirm("Discard changes", question)) {
+                await full.discardChanges(file.filepath, file.head === 0);
+                cache.delete(file.filepath);
+              }
+            }),
+        });
+      }
+      return actions;
+    };
 
     const more = actionButton("⋮");
     more.setAttribute("aria-label", `Actions for ${file.filepath}`);
-    more.addEventListener("click", () => openFileMenu(more, actions));
+    more.addEventListener("click", () => openFileMenu(more, menuActions()));
 
-    item.append(
-      el("strong", `color:${color};flex:none;`, symbol),
-      el("span", "flex:1;", file.filepath),
-      more,
-    );
+    marks.push({ file, item });
+
+    // Nome em destaque e a pasta embaixo, cortada com "…".
+    const slash = file.filepath.lastIndexOf("/");
+    const oneLine = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
+    const name = el("div", "flex:1;min-width:0;");
+    name.appendChild(el("div", oneLine, file.filepath.slice(slash + 1)));
+    if (slash > 0) name.appendChild(el("div", `font-size:11px;opacity:0.55;${oneLine}`, file.filepath.slice(0, slash)));
+
+    item.append(el("strong", `color:${color};flex:none;`, symbol), name, more);
     list.appendChild(item);
     const versions = repo.workingVersions?.bind(repo);
     if (versions) {
+      const read = async () => {
+        const saved = cache.get(file.filepath);
+        if (saved) return saved;
+        const fresh = await versions(file.filepath);
+        cache.set(file.filepath, fresh);
+        return fresh;
+      };
       counts.push(() =>
-        count(item, () => versions(file.filepath), (label) => item.insertBefore(label, more)),
+        count(item, read, (label) => item.insertBefore(label, more)),
       );
     }
   }
 
+  syncMarks();
   const countAll = () => counts.splice(0).forEach((run) => run());
   if (open) countAll();
 
   line.addEventListener("click", () => {
     list.hidden = !list.hidden;
     line.setAttribute("aria-expanded", String(!list.hidden));
+    chevron.textContent = list.hidden ? "▸" : "▾";
     if (!list.hidden) countAll();
   });
-  box.replaceChildren(line, list);
+  const card = el("div", "margin:8px;border:1px solid rgba(128,128,128,0.35);border-radius:8px;");
+  card.append(line, list);
+  box.replaceChildren(card);
 }
 
 function syncSummary(state: SyncState | null): string {
@@ -286,6 +407,8 @@ function el(tagName: string, style: string, text?: string): HTMLElement {
 
 function drawGraph(row: GraphRow<CommitInfo>, width: number): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, "svg");
+  // As badges também têm <svg>: este é o desenho do grafo.
+  svg.setAttribute("data-graph", "");
   svg.setAttribute("width", String(width * LANE_W));
   svg.setAttribute("height", String(ROW_H));
   svg.style.flexShrink = "0";
@@ -317,41 +440,49 @@ function drawGraph(row: GraphRow<CommitInfo>, width: number): SVGSVGElement {
   return svg;
 }
 
-function chip(text: string, color: string, extraStyle = ""): HTMLElement {
-  return el(
-    "span",
-    `border:1px solid ${color};border-radius:8px;padding:0 6px;font-size:10px;${extraStyle}`,
-    text,
-  );
-}
-
 function renderRow(row: GraphRow<CommitInfo>, width: number, labels: RowLabels): HTMLElement {
   const { commit } = row;
   const color = colorOf(row.color);
-  const filled = `background:${color};color:#fff;font-weight:bold;`;
   const line = el("div", `display:flex;align-items:center;gap:6px;height:${ROW_H}px;padding:0 8px;`);
   line.appendChild(drawGraph(row, width));
   line.appendChild(createAvatar(commit.author.name, commit.author.email, AVATAR_ROW));
 
   const info = el("div", "flex:1;min-width:0;");
   const title = el("div", "display:flex;gap:4px;align-items:center;white-space:nowrap;font-size:13px;min-width:0;overflow:hidden;");
-  if (labels.detachedHead) title.appendChild(chip("HEAD", color, filled));
+  const badge = (kind: string, options: Omit<Parameters<typeof createBadge>[0], "color">) => {
+    const node = createBadge({ color, ...options });
+    node.dataset.badge = kind;
+    return node;
+  };
+  if (labels.detachedHead) title.appendChild(badge("head", { label: "HEAD", filled: true }));
   // Só duas etiquetas, a branch atual primeiro; o resto vira "+N".
-  const shrink = "min-width:0;overflow:hidden;text-overflow:ellipsis;";
-  const names = [...labels.branches].sort(
-    (a, b) => Number(b === labels.current) - Number(a === labels.current),
-  );
-  const chips = [
+  // Local e upstream no mesmo commit viram uma badge só, com a nuvem.
+  const { current, upstream } = labels;
+  const synced = !!current && !!upstream && labels.branches.includes(current) && labels.branches.includes(upstream);
+  const names = labels.branches
+    .filter((name) => !(synced && name === upstream))
+    .sort((a, b) => Number(b === current) - Number(a === current));
+  const badges = [
     ...names.map((name) =>
-      name === labels.current
-        ? chip(`● ${name}`, color, filled + shrink)
-        : chip(name, color, shrink),
+      badge(name === current ? "current" : "branch", {
+        label: name,
+        icon: name === upstream ? "cloud" : "local-branch",
+        filled: name === current,
+        trailingIcon: synced && name === current ? "cloud" : undefined,
+        count: name === current ? labels.count : undefined,
+      }),
     ),
-    ...labels.tags.map((name) => chip(`🏷 ${name}`, color, "border-style:dashed;" + shrink)),
+    ...labels.tags.map((name) => badge("tag", { label: name, icon: "tag", dashed: true })),
   ];
-  title.append(...chips.slice(0, 2));
-  if (chips.length > 2) title.appendChild(chip(`+${chips.length - 2}`, color, "flex:none;"));
-  if (labels.mark) {
+  title.append(...badges.slice(0, 2));
+  if (badges.length > 2) {
+    const rest = badge("more", { label: `+${badges.length - 2}` });
+    rest.style.flexShrink = "0";
+    title.appendChild(rest);
+  }
+  // Na linha que já tem a contagem ou a badge do remoto, a seta solta sobra.
+  const counted = !!labels.count && !!current && labels.branches.includes(current);
+  if (labels.mark && !counted && !(upstream && labels.branches.includes(upstream))) {
     const mark = el("b", `color:${color};`, labels.mark);
     mark.title = labels.mark === "↑" ? "To push" : "To pull";
     title.appendChild(mark);
@@ -668,7 +799,7 @@ export function createCommitGraphView(container: HTMLElement) {
     if (depth === PAGE_SIZE) message("Loading histories...");
 
     try {
-      const { rows, refs, tags, current, branches, sync, headOid, hasMore } = await loadGraph(repo, depth);
+      const { rows, refs, tags, current, branches, sync, upstream, headOid, hasMore } = await loadGraph(repo, depth);
       if (myToken !== token) return; // resposta antiga
       if (rows.length === 0) {
         message("No commits yet.");
@@ -680,6 +811,10 @@ export function createCommitGraphView(container: HTMLElement) {
       const tracked = sync?.sync?.kind === "tracking" ? sync.sync : null;
       const ahead = new Set(tracked?.aheadOids);
       const behind = new Set(tracked?.behindOids);
+      const pendingCount = [
+        tracked?.ahead ? `↑${tracked.ahead}` : "",
+        tracked?.behind ? `↓${tracked.behind}` : "",
+      ].filter(Boolean).join(" ");
 
       const checkoutOf = (oid: string): Checkout | null => {
         if (!repo.checkoutBranch || !repo.hasUncommittedChanges) return null;
@@ -1027,6 +1162,8 @@ export function createCommitGraphView(container: HTMLElement) {
           current,
           detachedHead: current === null && oid === headOid,
           mark: ahead.has(oid) ? "↑" : behind.has(oid) ? "↓" : null,
+          upstream,
+          count: pendingCount,
         };
         const line = renderRow(row, width, labels);
         let details: HTMLElement | null = null;
@@ -1096,14 +1233,19 @@ export function createCommitGraphView(container: HTMLElement) {
         renderList();
       });
 
-      toolbar.append(search, select, count);
+      // Contagem e ↑↓ à esquerda, ações de rede à direita.
+      const status = el("div", "display:flex;flex-wrap:wrap;align-items:center;gap:8px;");
+      const texts = el("div", "flex:1;min-width:0;");
+      texts.appendChild(count);
       const summary = syncSummary(sync);
-      if (summary) toolbar.appendChild(el("div", "font-size:13px;opacity:0.6;", summary));
+      if (summary) texts.appendChild(el("div", "font-size:13px;opacity:0.6;", summary));
+      status.appendChild(texts);
+      toolbar.append(search, select, status);
 
       // Fetch, pull, push e publish da branch atual.
       const state = sync?.sync;
       if (current !== null && state && state.kind !== "none" && repo.listRemotes) {
-        const bar = el("div", "display:flex;gap:8px;margin-top:6px;");
+        const bar = el("div", "display:flex;gap:8px;");
         // pushBranch/pullBranch precisam do repositório inteiro.
         const full = repo as GitRepo;
         const addAction = (
@@ -1159,7 +1301,7 @@ export function createCommitGraphView(container: HTMLElement) {
             addAction(`Push (${state.ahead})`, "Pushing...", (show) => push("Push completed.", show));
           }
         }
-        toolbar.appendChild(bar);
+        status.appendChild(bar);
       }
       renderList();
 
@@ -1171,7 +1313,12 @@ export function createCommitGraphView(container: HTMLElement) {
       void showWip(repo, wip, false, () => void load(repo, depth));
       if (hasMore) {
         const more = actionButton("Load more", "display:flex;margin:12px auto;");
-        more.addEventListener("click", () => void load(repo, depth + PAGE_SIZE));
+        more.addEventListener("click", () => {
+          // Repositório grande demora: o botão mostra que está carregando.
+          more.disabled = true;
+          more.textContent = "Loading...";
+          void load(repo, depth + PAGE_SIZE);
+        });
         nodes.push(more);
       }
       container.replaceChildren(...nodes);

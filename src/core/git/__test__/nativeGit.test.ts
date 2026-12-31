@@ -300,6 +300,17 @@ describe("fastForward (botão de pull)", () => {
   });
 });
 
+describe("mensagem do merge", () => {
+  it("usa o nome da branch quando recebe o OID", async () => {
+    await repo.createBranch("outra");
+    const tip = await commitFile("o.txt", "o\n");
+    await repo.checkoutBranch("main");
+    await commitFile("m.txt", "m\n");
+    await repo.startMerge(tip, author);
+    expect((await repo.log({ depth: 1 }))[0].message.trim()).toBe("Merge outra into main");
+  });
+});
+
 describe("merge com conflito", () => {
   it("desfaz tudo e deixa a pasta intacta", async () => {
     await repo.createBranch("outra");

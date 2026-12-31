@@ -172,7 +172,7 @@ export class ChangeController {
     if (!path) return;
     const next: DiffBase = (this.baseChoice.get(path) ?? "index") === "index" ? "head" : "index";
     this.baseChoice.set(path, next);
-    toast(next === "index" ? "Comparing against the index (what still needs to be staged)" : "Comparando com o HEAD (tudo não commitado)", 2200);
+    toast(next === "index" ? "Comparing against the index (what still needs to be staged)" : "Comparing against HEAD (everything uncommitted)", 2200);
     this.recomputeNow();
   }
 
@@ -199,10 +199,10 @@ export class ChangeController {
   diagnose(): string {
     const m = this.marks;
     return [
-      `marcas: ${this.enabled ? "on" : "off"}`,
-      `arquivo: ${this.lastPath ??"outside the repository / none"}`,
-      m ? `base: ${m.base} | trechos: ${m.hunks.length}` : "no results",
-      this.lastError ? `erro: ${this.lastError}` : "",
+      `marks: ${this.enabled ? "on" : "off"}`,
+      `file: ${this.lastPath ??"outside the repository / none"}`,
+      m ? `base: ${m.base} | hunks: ${m.hunks.length}` : "no results",
+      this.lastError ? `error: ${this.lastError}` : "",
     ]
       .filter(Boolean)
       .join(" | ");
@@ -492,12 +492,12 @@ export class ChangeController {
   private describe(h: Hunk): string {
     const a = h.start + 1;
     const b = h.end;
-    const range = a === b ? `Linha ${a}` : `Linhas ${a}–${b}`;
-    if (h.kind === "added") return `${range} adicionada${a === b ? "" : "s"}`;
-    if (h.kind === "modified") return `${range} modificada${a === b ? "" : "s"}`;
+    const range = a === b ? `Line ${a}` : `Lines ${a}–${b}`;
+    if (h.kind === "added") return `${range} added`;
+    if (h.kind === "modified") return `${range} modified`;
     const cnt = h.oldEnd - h.oldStart;
-    const where = this.marks && h.start >= this.marks.docLines ? "no fim do arquivo" : `antes da linha ${a}`;
-    return `${cnt} linha${cnt === 1 ? "" : "s"} removida${cnt === 1 ? "" : "s"} ${where}`;
+    const where = this.marks && h.start >= this.marks.docLines ? "at the end of the file" : `before line ${a}`;
+    return `${cnt} line${cnt === 1 ? "" : "s"} removed ${where}`;
   }
 
   private openSheet(h: Hunk): void {
@@ -513,7 +513,7 @@ export class ChangeController {
     const title = document.createElement("h4");
     title.textContent = this.describe(h);
     const meta = document.createElement("p");
-    meta.textContent = `Comparando com ${m.base === "index" ? "o index (falta dar stage)" : "o HEAD (não commitado)"}`;
+    meta.textContent = `Comparing with ${m.base === "index" ? "the index (not staged yet)" : "HEAD (not committed)"}`;
     const head = createSheetHead(title, meta);
     sheet.append(head);
     void this.showAuthor(head);
@@ -521,7 +521,7 @@ export class ChangeController {
     if (h.oldEnd > h.oldStart) {
       const old = m.baseLines.slice(h.oldStart, h.oldEnd);
       const shown = old.slice(0, OLD_PREVIEW_LINES);
-      if (old.length > shown.length) shown.push(`… +${old.length - shown.length} linhas`);
+      if (old.length > shown.length) shown.push(`… +${old.length - shown.length} lines`);
       const pre = document.createElement("pre");
       pre.className = "gl-chg-old";
       pre.textContent = shown.join("\n"); // textContent: conteúdo do arquivo nunca vira HTML
@@ -540,18 +540,18 @@ export class ChangeController {
     const nav = document.createElement("div");
     nav.className = "gl-row";
     nav.append(
-      mk("‹ Anterior", () => this.jump(-1)),
-      mk("Próximo ›", () => this.jump(1)),
+      mk("‹ Previous", () => this.jump(-1)),
+      mk("Next ›", () => this.jump(1)),
     );
     const act = document.createElement("div");
     act.className = "gl-row";
     act.append(
-      mk("Descartar trecho", () => this.discard(h), "gl-chg-danger"),
+      mk("Discard hunk", () => this.discard(h), "gl-chg-danger"),
       mk(m.base === "index" ? "Base: HEAD" : "Base: index", () => {
         this.closeSheet();
         this.toggleBase();
       }),
-      mk("Fechar", () => this.closeSheet()),
+      mk("Close", () => this.closeSheet()),
     );
     sheet.append(nav, act);
 
@@ -585,13 +585,13 @@ export class ChangeController {
     if (!view || !m) return;
     const doc = view.state.doc;
     if (doc.lines !== m.docLines) {
-      toast("Aguarde a atualização das marcas", 1500);
+      toast("Wait for the marks to update", 1500);
       return;
     }
     const cur = splitLines(doc.toString());
     const e = revertEdit(cur, m.baseLines, h);
     this.closeSheet();
     view.dispatch({ changes: { from: e.from, to: e.to, insert: e.insert } });
-    toast("Trecho descartado (desfazer volta atrás)", 2200);
+    toast("Hunk discarded (undo brings it back)", 2200);
   }
 }
