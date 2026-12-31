@@ -27,6 +27,11 @@
   }
 }
 
+/* O nome encurta; ícones e contagem ficam inteiros. */
+.badge__count {
+  flex-shrink: 0;
+}
+
 .badge__label {
   overflow: hidden;
   text-overflow: ellipsis;

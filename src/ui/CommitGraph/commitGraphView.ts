@@ -40,6 +40,10 @@ interface RowLabels {
   detachedHead: boolean;
   /** ↑ para enviar, ↓ para receber. */
   mark: "↑" | "↓" | null;
+  /** Upstream da branch atual, ex.: "origin/main". */
+  upstream: string | null;
+  /** Quanto a branch atual está à frente/atrás, ex.: "↑1 ↓2". */
+  count: string;
 }
 
 const PAGE_SIZE = 30;
@@ -95,6 +99,7 @@ export async function loadGraph(repo: GraphSource, depth: number) {
     current,
     branches,
     sync,
+    upstream: upstream?.ref.startsWith("refs/remotes/") ? upstream.name : null,
     headOid: logs[0][0]?.oid ?? null,
     hasMore: commits.length > depth || logs.some((l) => l.length === depth),
   };
@@ -238,16 +243,16 @@ async function showWip(
     return input;
   };
 
-  const boxes: { file: (typeof files)[number]; input: HTMLInputElement }[] = [];
+  // Sem caixa por arquivo: o menu ⋮ faz um a um e o rótulo mostra o estado.
+  const marks: { file: (typeof files)[number]; tag: HTMLElement }[] = [];
   const selectAllBox = checkbox("Select all", (on) => mark(files, on));
   const selectAll = el("label", "display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13px;");
   selectAll.append(selectAllBox, "Select all");
   list.appendChild(selectAll);
 
   const syncMarks = () => {
-    for (const { file, input } of boxes) {
-      input.checked = file.staged && !file.unstaged;
-      input.indeterminate = file.staged && file.unstaged;
+    for (const { file, tag } of marks) {
+      tag.textContent = !file.staged ? "" : file.unstaged ? "partly staged" : "staged";
     }
     const marked = files.filter((f) => f.staged).length;
     const complete = files.filter((f) => f.staged && !f.unstaged).length;
@@ -297,17 +302,17 @@ async function showWip(
     const { symbol, color } = getStatusSymbolAndColor(file.key);
     const item = el("div", "display:flex;align-items:center;gap:8px;padding:4px 0;word-break:break-all;");
 
-    // Montado no toque: a caixa pode ter mudado o stage sem redesenhar.
+    // Montado no toque: o stage pode ter mudado sem redesenhar.
     const menuActions = (): FileMenuItem[] => {
       const actions: FileMenuItem[] = [];
       if (file.unstaged) {
         actions.push({
           label: "Stage",
-          run: () => void act(() => stage(file)),
+          run: () => mark([file], true),
         });
       }
       if (file.staged) {
-        actions.push({ label: "Unstage", run: () => void act(() => full.unstage(file.filepath)) });
+        actions.push({ label: "Unstage", run: () => mark([file], false) });
       } else {
         // Com algo no stage, o discard voltaria ao HEAD e perderia o stage junto.
         actions.push({
@@ -329,13 +334,13 @@ async function showWip(
     more.setAttribute("aria-label", `Actions for ${file.filepath}`);
     more.addEventListener("click", () => openFileMenu(more, menuActions()));
 
-    const input = checkbox(`Stage ${file.filepath}`, (on) => mark([file], on));
-    boxes.push({ file, input });
+    const tag = el("span", "font-size:11px;opacity:0.6;flex:none;");
+    marks.push({ file, tag });
 
     item.append(
-      input,
       el("strong", `color:${color};flex:none;`, symbol),
       el("span", "flex:1;", file.filepath),
+      tag,
       more,
     );
     list.appendChild(item);
@@ -433,15 +438,20 @@ function renderRow(row: GraphRow<CommitInfo>, width: number, labels: RowLabels):
   };
   if (labels.detachedHead) title.appendChild(badge("head", { label: "HEAD", filled: true }));
   // Só duas etiquetas, a branch atual primeiro; o resto vira "+N".
-  const names = [...labels.branches].sort(
-    (a, b) => Number(b === labels.current) - Number(a === labels.current),
-  );
+  // Local e upstream no mesmo commit viram uma badge só, com a nuvem.
+  const { current, upstream } = labels;
+  const synced = !!current && !!upstream && labels.branches.includes(current) && labels.branches.includes(upstream);
+  const names = labels.branches
+    .filter((name) => !(synced && name === upstream))
+    .sort((a, b) => Number(b === current) - Number(a === current));
   const badges = [
     ...names.map((name) =>
-      badge(name === labels.current ? "current" : "branch", {
+      badge(name === current ? "current" : "branch", {
         label: name,
-        icon: "local-branch",
-        filled: name === labels.current,
+        icon: name === upstream ? "cloud" : "local-branch",
+        filled: name === current,
+        trailingIcon: synced && name === current ? "cloud" : undefined,
+        count: name === current ? labels.count : undefined,
       }),
     ),
     ...labels.tags.map((name) => badge("tag", { label: name, icon: "tag", dashed: true })),
@@ -452,7 +462,9 @@ function renderRow(row: GraphRow<CommitInfo>, width: number, labels: RowLabels):
     rest.style.flexShrink = "0";
     title.appendChild(rest);
   }
-  if (labels.mark) {
+  // Na linha que já tem a contagem ou a badge do remoto, a seta solta sobra.
+  const counted = !!labels.count && !!current && labels.branches.includes(current);
+  if (labels.mark && !counted && !(upstream && labels.branches.includes(upstream))) {
     const mark = el("b", `color:${color};`, labels.mark);
     mark.title = labels.mark === "↑" ? "To push" : "To pull";
     title.appendChild(mark);
@@ -769,7 +781,7 @@ export function createCommitGraphView(container: HTMLElement) {
     if (depth === PAGE_SIZE) message("Loading histories...");
 
     try {
-      const { rows, refs, tags, current, branches, sync, headOid, hasMore } = await loadGraph(repo, depth);
+      const { rows, refs, tags, current, branches, sync, upstream, headOid, hasMore } = await loadGraph(repo, depth);
       if (myToken !== token) return; // resposta antiga
       if (rows.length === 0) {
         message("No commits yet.");
@@ -781,6 +793,10 @@ export function createCommitGraphView(container: HTMLElement) {
       const tracked = sync?.sync?.kind === "tracking" ? sync.sync : null;
       const ahead = new Set(tracked?.aheadOids);
       const behind = new Set(tracked?.behindOids);
+      const pendingCount = [
+        tracked?.ahead ? `↑${tracked.ahead}` : "",
+        tracked?.behind ? `↓${tracked.behind}` : "",
+      ].filter(Boolean).join(" ");
 
       const checkoutOf = (oid: string): Checkout | null => {
         if (!repo.checkoutBranch || !repo.hasUncommittedChanges) return null;
@@ -1128,6 +1144,8 @@ export function createCommitGraphView(container: HTMLElement) {
           current,
           detachedHead: current === null && oid === headOid,
           mark: ahead.has(oid) ? "↑" : behind.has(oid) ? "↓" : null,
+          upstream,
+          count: pendingCount,
         };
         const line = renderRow(row, width, labels);
         let details: HTMLElement | null = null;

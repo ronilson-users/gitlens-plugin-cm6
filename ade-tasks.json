@@ -7,13 +7,6 @@
     "branch": "ade/my6ccq6o-ric6 · tasks-acode-cm6"
   },
   {
-    "id": "my6cnew3-wjbe",
-    "title": "Planejar: REVISAR COMMITS GRAPHS COM TAREFAS PENDENTES",
-    "block": "doing",
-    "movedBy": "user",
-    "branch": "ade/my6cnew3-wjbe · tasks-acode-cm6"
-  },
-  {
     "id": "my6q1sfp-jfd9",
     "title": "Planejar: NOVO TESTE",
     "block": "review",
@@ -21,10 +14,10 @@
     "branch": "ade/my6q1sfp-jfd9 · tasks-acode-cm6"
   },
   {
-    "id": "my6qg8r9-mn41",
-    "title": "Planejar: NOVOS TESTE",
-    "block": "doing",
+    "id": "myas5rhx-tuvn",
+    "title": "Planejar: TESTE WORKTREE",
+    "block": "done",
     "movedBy": "user",
-    "branch": "ade/my6qg8r9-mn41 · tasks-acode-cm6"
+    "branch": ""
   }
 ]
