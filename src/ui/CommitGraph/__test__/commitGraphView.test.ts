@@ -35,7 +35,7 @@ describe("commitGraphView", () => {
   it("desenha uma linha por commit", async () => {
     const container = document.createElement("div");
     await createCommitGraphView(container).load(repo);
-    expect(container.querySelectorAll("svg")).toHaveLength(3);
+    expect(container.querySelectorAll("svg[data-graph]")).toHaveLength(3);
     expect(container.textContent).toContain("commit f");
   });
 
@@ -49,18 +49,18 @@ describe("commitGraphView", () => {
     };
 
     type("commit f");
-    expect(container.querySelectorAll("svg")).toHaveLength(1);
-    expect(container.querySelectorAll("path")).toHaveLength(0);
+    expect(container.querySelectorAll("svg[data-graph]")).toHaveLength(1);
+    expect(container.querySelectorAll("svg[data-graph] path")).toHaveLength(0);
     expect(container.textContent).toContain("1 of 3 commits");
 
     type("");
-    expect(container.querySelectorAll("svg")).toHaveLength(3);
+    expect(container.querySelectorAll("svg[data-graph]")).toHaveLength(3);
   });
 
   it("abre e fecha os detalhes ao tocar no commit", async () => {
     const container = document.createElement("div");
     await createCommitGraphView(container).load(repo);
-    const line = container.querySelector("svg")!.parentElement!;
+    const line = container.querySelector("svg[data-graph]")!.parentElement!;
 
     line.click();
     await Promise.resolve();
@@ -73,7 +73,7 @@ describe("commitGraphView", () => {
   it("mostra o diff ao tocar no arquivo", async () => {
     const container = document.createElement("div");
     await createCommitGraphView(container).load(repo);
-    container.querySelector("svg")!.parentElement!.click();
+    container.querySelector("svg[data-graph]")!.parentElement!.click();
     await Promise.resolve();
 
     const name = [...container.querySelectorAll("span")].find((s) => s.textContent === "src/x.ts")!;
@@ -95,9 +95,11 @@ describe("commitGraphView", () => {
 
     const container = document.createElement("div");
     await createCommitGraphView(container).load(withMeta);
-    expect(container.textContent).toContain("● main");
-    expect(container.textContent).toContain("🏷 v1");
-    expect(container.textContent).not.toContain("● feature");
+    const badges = (kind: string) =>
+      [...container.querySelectorAll(`[data-badge="${kind}"] .badge__label`)].map((b) => b.textContent);
+    expect(badges("current")).toEqual(["main"]);
+    expect(badges("tag")).toEqual(["v1"]);
+    expect(badges("current")).not.toContain("feature");
   });
 
   it("inclui os commits do upstream com a etiqueta dele", async () => {

@@ -43,7 +43,8 @@ describe("commit de vários arquivos pela linha de WIP", () => {
     container.querySelector<HTMLInputElement>('[aria-label="Select all"]')!.click();
 
     await vi.waitFor(() => expect(button(/^Commit/)!.textContent).toBe("Commit (2)"));
-    expect(add.mock.calls.map((c) => c[0])).toEqual(["a.ts", "b.ts"]);
+    // A tela muda na hora; a gravação segue em fila.
+    await vi.waitFor(() => expect(add.mock.calls.map((c) => c[0])).toEqual(["a.ts", "b.ts"]));
     expect(button(/^Commit/)!.disabled).toBe(false);
   });
 });

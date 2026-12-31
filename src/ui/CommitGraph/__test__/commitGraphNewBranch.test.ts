@@ -32,7 +32,7 @@ async function newBranch({ name = "nova", dirty = false, exists = false } = {}) 
   };
   const container = document.createElement("div");
   await createCommitGraphView(container).load(repo);
-  container.querySelectorAll("svg")[1].parentElement!.click();
+  container.querySelectorAll("svg[data-graph]")[1].parentElement!.click();
   const more = container.querySelector<HTMLButtonElement>('[aria-label="More commit actions"]')!;
   more.click();
   await vi.waitFor(() => expect(openFileMenu).toHaveBeenCalled());

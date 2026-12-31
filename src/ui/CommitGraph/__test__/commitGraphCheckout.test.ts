@@ -44,7 +44,7 @@ async function open(
   };
   const container = document.createElement("div");
   await createCommitGraphView(container).load(repo);
-  container.querySelectorAll("svg")[row].parentElement!.click();
+  container.querySelectorAll("svg[data-graph]")[row].parentElement!.click();
   const button = [...container.querySelectorAll("button")].find((b) =>
     /^(Checkout|Switch)/.test(b.textContent ?? ""),
   );

@@ -74,7 +74,6 @@ export const ICON_PULL_REQUEST = svg(`
   <line x1="6" y1="9" x2="6" y2="21"/>
 `);
 
-
 // ============================================================================
 // AÇÕES & ALTERAÇÕES
 // ============================================================================
@@ -190,7 +189,6 @@ export const ICON_LINE_HISTORY = svg(`
   <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
 `);
 
-
 // ============================================================================
 // REPOSITÓRIOS / WORKTREE
 // ============================================================================
@@ -288,6 +286,42 @@ export const ICON_COMPARE = svg(`
 `);
 
 // ============================================================================
+// ÍCONES EXTRAS PARA BADGES DO GRAFO
+// ============================================================================
+
+// Monitor com check (branch local / main)
+export const ICON_LOCAL_BRANCH = svg(`
+  <rect x="2" y="3" width="20" height="14" rx="2"/>
+  <path d="M8 21h8"/>
+  <path d="M12 17v4"/>
+  <polyline points="9 10 11 12 15 8"/>
+`);
+
+// GitHub (octocat simplificado)
+export const ICON_GITHUB = svg(`
+  <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/>
+`);
+
+// Círculo tracejado (Working Changes)
+export const ICON_WORKING_CHANGES = svg(`
+  <circle cx="12" cy="12" r="9" stroke-dasharray="4 4"/>
+`);
+
+// Nuvem com seta para baixo (fetch/pull)
+export const ICON_CLOUD_DOWN = svg(`
+  <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+  <polyline points="12 11 12 17"/>
+  <polyline points="9 14 12 17 15 14"/>
+`);
+
+// Nuvem com seta para cima (push)
+export const ICON_CLOUD_UP = svg(`
+  <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+  <polyline points="12 17 12 11"/>
+  <polyline points="9 14 12 11 15 14"/>
+`);
+
+// ============================================================================
 // TYPES & UTILITY FUNCTIONS
 // ============================================================================
 
@@ -328,7 +362,12 @@ export type IconName =
   | "check"
   | "more"
   | "diff"
-  | "compare";
+  | "compare"
+  | "local-branch"
+  | "github"
+  | "working-changes"
+  | "cloud-down"
+  | "cloud-up";
 
 
 export const ICONS: Record<IconName, string> = {
@@ -369,6 +408,11 @@ export const ICONS: Record<IconName, string> = {
   "start-guide": ICON_START_GUIDE,
   diff: ICON_DIFF,
   compare: ICON_COMPARE,
+  "local-branch": ICON_LOCAL_BRANCH,
+  github: ICON_GITHUB,
+  "working-changes": ICON_WORKING_CHANGES,
+  "cloud-down": ICON_CLOUD_DOWN,
+  "cloud-up": ICON_CLOUD_UP,
 };
 
 export const getIcon = (name: IconName): string | undefined => ICONS[name];

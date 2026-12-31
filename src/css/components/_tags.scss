@@ -2,7 +2,6 @@
    TAGS — lista de tags locais (TagsTile)
    ============================================================ */
 
-
 // Tokens do tema (_variables.scss): nenhuma cor fixa neste arquivo.
 $bg-input: var(--bg-secondary);
 $bg-item: transparent;
@@ -176,10 +175,10 @@ $toolbar-color: var(--toolbar-btn-color);
         flex: 1 1 auto;
         min-width: 0;
         line-height: 1.3;
-        
+
         // FIX: era `white-space: normal` — quebrava "Anotada (com
         // mensagem)" em 3 linhas no espaço estreito da tile.
-        
+
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -339,7 +338,6 @@ $toolbar-color: var(--toolbar-btn-color);
     }
   }
 }
-
 
 .gl-remote .gl-tags-toolbar {
   flex-wrap: wrap;
