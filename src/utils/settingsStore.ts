@@ -24,6 +24,10 @@ export interface GitlensConfig {
   changeMarks: boolean;
   showAvatarPhotos: boolean;
   enableStatusBar: boolean;
+  /** Desenho das linhas do Commits Graph. */
+  graphStyle: "compact" | "detailed";
+  /** Linha hash · autor · data; "auto" mostra só no Detailed. */
+  graphCommitMeta: "auto" | "show" | "hide";
   enableNotifications: boolean;
   diffTool: string;
   excludeGlobs: string;
@@ -42,14 +46,25 @@ const DEFAULTS: GitlensConfig = {
   showBlameInline: true,
   blameGutterPosition: "left",
   changeMarks: true,
-  showAvatarPhotos: true,
+  showAvatarPhotos: false,
   enableStatusBar: true,
+  graphStyle: "compact",
+  graphCommitMeta: "auto",
   enableNotifications: true,
   diffTool: "native",
   excludeGlobs: "node_modules,dist,.git",
 };
 
 const KEY = "gitlens.config";
+
+// Campo de plugin é criado direto em `value` (docs do Acode); o update() salva.
+function persist(config: GitlensConfig): void {
+  const settings = acodeSettings() as ReturnType<typeof acodeSettings> & {
+    value?: Record<string, unknown>;
+  };
+  if (settings.value) settings.value[KEY] = config;
+  settings.update({ [KEY]: config });
+}
 
 export const settingsStore = {
   getAll(): GitlensConfig {
@@ -62,17 +77,17 @@ export const settingsStore = {
   },
 
   set<K extends keyof GitlensConfig>(key: K, value: GitlensConfig[K]): void {
-    const next = { ...this.getAll(), [key]: value };
-    acodeSettings().update({ [KEY]: next });
+    persist({ ...this.getAll(), [key]: value });
   },
 
   setMany(patch: Partial<GitlensConfig>): void {
-    const next = { ...this.getAll(), ...patch };
-    acodeSettings().update({ [KEY]: next });
+    persist({ ...this.getAll(), ...patch });
   },
 
+  /** Volta tudo ao padrão; só o autor fica, pois o valor dele está no Git. */
   reset(): void {
-    acodeSettings().update({ [KEY]: DEFAULTS });
+    const { userName, userEmail } = this.getAll();
+    persist({ ...DEFAULTS, userName, userEmail });
   },
 
   defaults: DEFAULTS,

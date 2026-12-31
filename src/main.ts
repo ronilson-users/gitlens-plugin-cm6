@@ -311,6 +311,30 @@ class GitScopeLens {
     }
   }
 
+  /** Volta as settings do plugin ao padrão e aplica na hora. */
+  private async resetSettings(): Promise<void> {
+    const confirm = acode.require("confirm") as unknown as (
+      title: string,
+      message: string,
+    ) => Promise<boolean>;
+    const ok = await confirm(
+      "Reset settings",
+      "Restore Git Scope Lens defaults? Saved GitHub and GitLab tokens are deleted.",
+    );
+    if (!ok) return;
+    // Apaga o segredo guardado, não só a marca nas settings.
+    const cleared = await Promise.all([
+      saveToken("githubToken", ""),
+      saveToken("gitlabToken", ""),
+    ]);
+    if (cleared.includes(false)) notifyWarning("Could not delete a saved token.");
+    settingsStore.reset();
+    this.applyBlameSettings();
+    this.applyChangeSettings();
+    this.sidebar?.applyStatusBar();
+    notifySuccess("Settings restored. Reopen this page to see them.");
+  }
+
   /** Liga/desliga as marcas de mudança conforme a setting "Marcas de mudança no editor". */
   private applyChangeSettings(): void {
     const on = settingsStore.getAll().changeMarks;
@@ -444,9 +468,15 @@ class GitScopeLens {
       };
     });
 
+    list.push({ key: "resetDefaults", text: "Reset settings to default" });
+
     return {
       list,
       cb: (key: string, value: unknown) => {
+        if (key === "resetDefaults") {
+          void this.resetSettings();
+          return;
+        }
         if (isTokenKey(key)) {
           const raw = String(value ?? "");
           // Confirmou sem trocar (ou só mexeu na máscara): mantém o salvo.
