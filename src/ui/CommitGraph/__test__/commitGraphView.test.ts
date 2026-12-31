@@ -54,6 +54,27 @@ describe("commitGraphView", () => {
     await again;
   });
 
+  it("só relê o histórico quando as refs mudam", async () => {
+    let fingerprint = "1";
+    let reads = 0;
+    const view = createCommitGraphView(document.createElement("div"));
+    const counted: GraphSource = {
+      ...repo,
+      log: (options) => {
+        reads++;
+        return repo.log(options);
+      },
+      refsFingerprint: async () => fingerprint,
+    };
+    await view.load(counted);
+    const first = reads;
+    await view.load(counted);
+    expect(reads).toBe(first);
+    fingerprint = "2";
+    await view.load(counted);
+    expect(reads).toBe(first * 2);
+  });
+
   it("filtra pela busca e volta ao grafo ao limpar", async () => {
     const container = document.createElement("div");
     await createCommitGraphView(container).load(repo);

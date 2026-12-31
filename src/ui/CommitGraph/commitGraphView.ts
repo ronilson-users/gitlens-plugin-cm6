@@ -29,7 +29,7 @@ import { layoutGraph, sortCommits, type GraphRow } from "./graphLayout";
 export type GraphSource = Pick<GitRepo, "listBranches" | "log" | "changedFiles" | "fileVersions"> &
   Partial<Pick<GitRepo, "currentBranch" | "listTagTargets" | "upstream" | "syncState" | "listRemotes" |
     "hasUncommittedChanges" | "checkoutBranch" | "getAuthor" | "mergeInto" | "startMerge" | "startRebase" | "skipRebase" | "startCherryPick" | "mergeState" | "markResolved" | "continueMerge" | "abortMerge" | "cherryPickCommit" | "revertCommit" | "compare" | "compareVersions" | "rebaseOnto" | "createBranch" | "status" |
-    "add" | "remove" | "unstage" | "discardChanges" | "stashPush" | "workingVersions" | "dir">>;
+    "add" | "remove" | "unstage" | "discardChanges" | "stashPush" | "workingVersions" | "dir" | "refsFingerprint">>;
 
 /** Faz o checkout do commit; o botão fica desativado enquanto roda. */
 type Checkout = ((button: HTMLButtonElement) => Promise<void>) & { label?: string };
@@ -92,8 +92,13 @@ export async function loadGraph(repo: GraphSource, depth: number) {
   // carregava o packfile inteiro na memória e travava em repositório grande.
   const cache = {};
   const logs: CommitInfo[][] = [];
+  // Leitura incompleta não pode ser guardada.
+  let partial = false;
   for (const { ref } of sources) {
-    logs.push(await repo.log({ ref, depth, cache }).catch(() => [] as CommitInfo[]));
+    logs.push(await repo.log({ ref, depth, cache }).catch(() => {
+      partial = true;
+      return [] as CommitInfo[];
+    }));
   }
   const tagTargets = await settle(() => repo.listTagTargets?.(cache), []);
   const [current, sync] = await Promise.all([
@@ -118,6 +123,7 @@ export async function loadGraph(repo: GraphSource, depth: number) {
   const commits = sortCommits(logs.flat());
 
   return {
+    partial: partial || sync?.sync === null,
     rows: layoutGraph(commits.slice(0, depth)),
     refs,
     tags,
@@ -833,6 +839,13 @@ export function createCommitGraphView(container: HTMLElement) {
   const filter: GraphFilter = { query: "", author: "" };
   // O grafo que está na tela: ele fica visível enquanto é atualizado.
   let shown: { key: unknown; depth: number; wip: HTMLElement } | null = null;
+  // Último histórico lido; vale enquanto as refs não mudarem.
+  let stored: {
+    key: unknown;
+    depth: number;
+    fingerprint: string;
+    data: Awaited<ReturnType<typeof loadGraph>>;
+  } | null = null;
 
   async function load(repo: GraphSource | null, depth = PAGE_SIZE): Promise<void> {
     const myToken = ++token;
@@ -852,8 +865,13 @@ export function createCommitGraphView(container: HTMLElement) {
     else message("Loading histories...");
 
     try {
-      const { rows, refs, tags, current, branches, sync, upstream, headOid, hasMore } = await loadGraph(repo, depth);
+      // Tirada antes da leitura: o que mudar durante ela aparece na próxima.
+      const fingerprint = await settle<string | null>(() => repo.refsFingerprint?.(), null);
+      const same = stored && stored.key === key && stored.depth === depth && stored.fingerprint === fingerprint;
+      const data = same ? stored!.data : await loadGraph(repo, depth);
       if (myToken !== token) return; // resposta antiga
+      stored = fingerprint !== null && !data.partial ? { key, depth, fingerprint, data } : null;
+      const { rows, refs, tags, current, branches, sync, upstream, headOid, hasMore } = data;
       applyGraphStyle();
       if (rows.length === 0) {
         message("No commits yet.");

@@ -341,6 +341,27 @@ export class GitRepo {
   }
 
   /**
+   * HEAD, upstream, branches locais e remotas e tags, com os hashes.
+   * Igual à leitura anterior = o grafo guardado continua valendo.
+   */
+  async refsFingerprint(): Promise<string> {
+    const base = { fs: this.fs, dir: this.dir };
+    const refs = ["HEAD"];
+    for (const name of await git.listBranches(base)) refs.push(`refs/heads/${name}`);
+    for (const { remote } of await git.listRemotes(base)) {
+      for (const name of await git.listBranches({ ...base, remote })) {
+        refs.push(`refs/remotes/${remote}/${name}`);
+      }
+    }
+    for (const name of await git.listTags(base)) refs.push(`refs/tags/${name}`);
+    const lines = [`${await this.currentBranch()}`, `${(await this.upstream())?.ref}`];
+    for (const ref of refs) {
+      lines.push(`${ref} ${await git.resolveRef({ ...base, ref }).catch(() => "")}`);
+    }
+    return lines.join("\n");
+  }
+
+  /**
    * Troca de branch. `onProgress` é opcional e repassa o progresso bruto
    * do isomorphic-git (fases "analyzing workdir", "writing", etc, com
    * loaded/total) — importante porque escrita de arquivo aqui passa pelo
