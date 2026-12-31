@@ -37,6 +37,14 @@ Itens marcados já existem no código. Itens sem marca faltam ou ainda não fora
 - [x] Stage, unstage, discard e stash pela linha de WIP
 - [x] Linhas adicionadas e removidas
 - [x] Comparar branches e commits pelo grafo
+- [ ] Commitar vários arquivos pela linha de WIP (marcar arquivos, mensagem e Commit)
+
+### Redesenho do Commit Graph (prioridade em avaliação)
+- [ ] Badges no lugar das etiquetas, com ícone e cor da linha (sem montar HTML com nomes do repositório)
+- [ ] Branch local e remota na mesma badge, com nuvem e ↑ ↓
+- [ ] Linha compacta, com o avatar como nó do grafo
+- [ ] Working Changes com círculo tracejado ligado ao HEAD
+- [ ] Stashes no grafo
 
 ### 3. Conflitos
 - [x] Resolução manual de merge, cherry-pick e rebase

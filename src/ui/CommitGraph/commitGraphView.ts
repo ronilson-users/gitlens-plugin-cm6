@@ -109,6 +109,9 @@ async function settle<T>(run: () => Promise<T> | undefined, fallback: T): Promis
 }
 
 /** Resumo do topo; "" quando não há o que dizer (HEAD solto, sem commits). */
+/** Arquivos já lidos por linha de WIP. */
+const readCache = new WeakMap<HTMLElement, Map<string, Awaited<ReturnType<GraphSource["fileVersions"]>>>>();
+
 /** Linha de WIP: só aparece quando há mudanças; o toque lista os arquivos. */
 async function showWip(
   repo: GraphSource,
@@ -125,6 +128,10 @@ async function showWip(
 
   // As ações precisam do repositório inteiro.
   const full = repo as GitRepo;
+  // Stage não muda o conteúdo: o que já foi lido serve ao redesenhar.
+  // Vale enquanto a caixa existir; cada carregamento do grafo cria outra.
+  const cache = readCache.get(box) ?? new Map<string, Awaited<ReturnType<GraphSource["fileVersions"]>>>();
+  readCache.set(box, cache);
   let busy = false;
   /** Roda uma ação por vez e redesenha a lista, que continua aberta. */
   const act = async (run: () => Promise<unknown>) => {
@@ -172,18 +179,19 @@ async function showWip(
   }
 
   /** Um por arquivo; só roda quando a lista é aberta. */
-  if (staged && repo.getAuthor) {
+  if (repo.getAuthor) {
     const message = el(
       "input",
       "width:100%;box-sizing:border-box;padding:8px;margin:6px 0;border-radius:6px;" +
         "border:1px solid var(--border-color);background:var(--primary-color);color:var(--primary-text-color);",
     ) as HTMLInputElement;
-    message.placeholder = `Message for ${staged} staged file(s)`;
+    message.placeholder = "Commit message...";
     // A lista é redesenhada a cada ação: o rascunho fica guardado na caixa.
     message.value = box.dataset.message ?? "";
     message.addEventListener("input", () => (box.dataset.message = message.value));
 
-    const commit = actionButton("Commit");
+    const commit = actionButton(staged ? `Commit (${staged})` : "Commit");
+    commit.disabled = !staged;
     commit.addEventListener("click", () =>
       void act(async () => {
         const text = message.value.trim();
@@ -207,6 +215,41 @@ async function showWip(
     list.append(message, commit);
   }
 
+  // Marcar é fazer stage: a caixa mostra o mesmo estado do painel.
+  const stage = (file: (typeof files)[number]) =>
+    // Arquivo apagado do disco sai do index.
+    file.workdir === 0 ? full.remove(file.filepath) : full.add(file.filepath);
+  const checkbox = (label: string, checked: boolean, partial: boolean, change: (on: boolean) => Promise<unknown>) => {
+    const input = el("input", "width:18px;height:18px;margin:0;flex:none;") as HTMLInputElement;
+    input.type = "checkbox";
+    input.checked = checked;
+    input.indeterminate = partial;
+    input.setAttribute("aria-label", label);
+    input.addEventListener("change", () => {
+      const on = input.checked;
+      // Cada toque grava no index: trava as caixas até redesenhar.
+      for (const box of Array.from(list.querySelectorAll("input[type=checkbox]"))) {
+        (box as HTMLInputElement).disabled = true;
+      }
+      void act(() => change(on));
+    });
+    return input;
+  };
+
+  const complete = files.filter((f) => f.staged && !f.unstaged).length;
+  const selectAll = el("label", "display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13px;");
+  selectAll.append(
+    checkbox("Select all", complete === files.length, staged > 0 && complete < files.length, async (on) => {
+      // Em sequência: a escrita via SAF não gosta de acessos simultâneos.
+      for (const file of files) {
+        if (on && file.unstaged) await stage(file);
+        if (!on && file.staged) await full.unstage(file.filepath);
+      }
+    }),
+    "Select all",
+  );
+  list.appendChild(selectAll);
+
   /** Um por arquivo; só roda quando a lista é aberta. */
   const counts: (() => void)[] = [];
   const count = lineCounter(line, files.length);
@@ -219,8 +262,7 @@ async function showWip(
     if (file.unstaged) {
       actions.push({
         label: "Stage",
-        // Arquivo apagado do disco sai do index.
-        run: () => void act(() => (file.workdir === 0 ? full.remove(file.filepath) : full.add(file.filepath))),
+        run: () => void act(() => stage(file)),
       });
     }
     if (file.staged) {
@@ -234,6 +276,7 @@ async function showWip(
             const question = `Discard changes in "${file.filepath}"? This cannot be undone.`;
             if (await askConfirm("Discard changes", question)) {
               await full.discardChanges(file.filepath, file.head === 0);
+              cache.delete(file.filepath);
             }
           }),
       });
@@ -244,6 +287,9 @@ async function showWip(
     more.addEventListener("click", () => openFileMenu(more, actions));
 
     item.append(
+      checkbox(`Stage ${file.filepath}`, file.staged && !file.unstaged, file.staged && file.unstaged, (on) =>
+        on ? stage(file) : full.unstage(file.filepath),
+      ),
       el("strong", `color:${color};flex:none;`, symbol),
       el("span", "flex:1;", file.filepath),
       more,
@@ -251,8 +297,15 @@ async function showWip(
     list.appendChild(item);
     const versions = repo.workingVersions?.bind(repo);
     if (versions) {
+      const read = async () => {
+        const saved = cache.get(file.filepath);
+        if (saved) return saved;
+        const fresh = await versions(file.filepath);
+        cache.set(file.filepath, fresh);
+        return fresh;
+      };
       counts.push(() =>
-        count(item, () => versions(file.filepath), (label) => item.insertBefore(label, more)),
+        count(item, read, (label) => item.insertBefore(label, more)),
       );
     }
   }
