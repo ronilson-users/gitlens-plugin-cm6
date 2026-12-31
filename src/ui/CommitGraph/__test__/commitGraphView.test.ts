@@ -43,6 +43,17 @@ describe("commitGraphView", () => {
     expect(container.textContent).toContain("commit f");
   });
 
+  it("ao recarregar, mantém o grafo na tela", async () => {
+    const container = document.createElement("div");
+    const view = createCommitGraphView(container);
+    await view.load(repo);
+
+    const again = view.load(repo);
+    expect(container.querySelectorAll("svg[data-graph]")).toHaveLength(3);
+    expect(container.textContent).not.toContain("Loading histories");
+    await again;
+  });
+
   it("filtra pela busca e volta ao grafo ao limpar", async () => {
     const container = document.createElement("div");
     await createCommitGraphView(container).load(repo);

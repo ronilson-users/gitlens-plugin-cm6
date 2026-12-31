@@ -150,8 +150,8 @@
       <th style="color:#0966def5;text-align:left">Open folder</th>
       <th style="color:#9a9aa5;text-align:left">What is used</th>
     </tr>
-    <tr><><tAcode Public terminal (e.g. <code>/public</code>)</td>d style="color:#9a9aa5">The Git installed in the terminal (native Git), with all features</td></tr>
-    <tr><><tTermux (e.g. <code>/data/data/com.termux/files/home</code>)</td>d style="color:#9a9aa5">isomorphic-git, a JavaScript Git bundled with the plugin. No revert and no manual conflict resolution</td></tr>
+    <tr><td>Acode Public terminal (e.g. <code>/public</code>)</td><td style="color:#9a9aa5">The Git installed in the terminal (native Git), with all features</td></tr>
+    <tr><td>Termux (e.g. <code>/data/data/com.termux/files/home</code>)</td><td style="color:#9a9aa5">isomorphic-git, a JavaScript Git bundled with the plugin. No revert and no manual conflict resolution</td></tr>
   </table>
 </div>
 

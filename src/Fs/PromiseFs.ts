@@ -397,7 +397,16 @@ export class PromiseFs implements FileSystem.FsClientPromise {
     const uri = pathUtil.pathToUri(path);
     try {
       const dirs = await fileSystem(uri).lsDir();
-      const dirnames = dirs.map((obj: any) => obj.name);
+      // Atalho (symlink) quebrado aparece na lista como arquivo, mas não abre,
+      // e o isomorphic-git para a operação inteira com ENOENT. Conferir todos
+      // custaria um IPC por arquivo: só os sem extensão, e nunca os do .git.
+      const inGit = path.split("/").includes(".git");
+      const dirnames: string[] = [];
+      for (const obj of dirs as any[]) {
+        const suspect = !inGit && !obj.isDirectory && !obj.name.includes(".");
+        if (suspect && !(await this._stat(`${path.replace(/\/$/, "")}/${obj.name}`)).exists) continue;
+        dirnames.push(obj.name);
+      }
       debugLog(`[PromiseFs.readdir] uri="${uri}" -> ${dirnames.length} itens:`, dirnames);
       return dirnames;
     } catch (err) {

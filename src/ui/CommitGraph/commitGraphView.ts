@@ -19,6 +19,7 @@ import { ICON_BRANCH, ICON_COMMIT_NODE, ICON_COMPARE, ICON_COPY, ICON_HISTORY, I
 import { notifyError, notifyInfo, notifyWarning } from "../notify";
 import { blockedByUnsaved } from "../unsavedGuard";
 import { commitUrl } from "./commitLink";
+import { settingsStore } from "../../utils/settingsStore";
 import { showMergePanel } from "./mergePanel";
 import { terminalPath } from "../../core/git/nativeGit";
 import { collapseContext, diffLines } from "./diff";
@@ -47,9 +48,33 @@ interface RowLabels {
 }
 
 const PAGE_SIZE = 30;
-const ROW_H = 44;
-const LANE_W = 14;
-const AVATAR_ROW = 30;
+const GRAPH_STYLES = {
+  compact: { rowH: 38, laneW: 20 },
+  detailed: { rowH: 44, laneW: 14 },
+};
+// Valem para o grafo desenhado; trocam só no próximo carregamento.
+let ROW_H = GRAPH_STYLES.compact.rowH;
+let LANE_W = GRAPH_STYLES.compact.laneW;
+let DETAILED = false;
+let SHOW_META = false;
+
+function applyGraphStyle(): void {
+  let style: "compact" | "detailed" = "compact";
+  let meta: "auto" | "show" | "hide" = "auto";
+  try {
+    const config = settingsStore.getAll();
+    style = config.graphStyle === "detailed" ? "detailed" : "compact";
+    meta = config.graphCommitMeta;
+  } catch {
+    // Fora do Acode (testes) não há settings: fica o padrão.
+  }
+  ({ rowH: ROW_H, laneW: LANE_W } = GRAPH_STYLES[style]);
+  DETAILED = style === "detailed";
+  SHOW_META = meta === "show" || (meta !== "hide" && DETAILED);
+}
+// Cobre o ponto do grafo: o avatar é o nó da linha.
+const AVATAR_ROW = 24;
+const AVATAR_BESIDE = 30;
 const AVATAR_DETAILS = 28;
 const COLORS = ["#4a9eff", "#f06c8a", "#3ccb7f", "#e2b93d", "#b07cff", "#ff8c42"];
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -412,6 +437,7 @@ function drawGraph(row: GraphRow<CommitInfo>, width: number): SVGSVGElement {
   svg.setAttribute("width", String(width * LANE_W));
   svg.setAttribute("height", String(ROW_H));
   svg.style.flexShrink = "0";
+  svg.style.display = "block";
   // As pontas passam 1px da linha, pra não aparecer emenda entre commits.
   svg.style.overflow = "visible";
 
@@ -443,9 +469,24 @@ function drawGraph(row: GraphRow<CommitInfo>, width: number): SVGSVGElement {
 function renderRow(row: GraphRow<CommitInfo>, width: number, labels: RowLabels): HTMLElement {
   const { commit } = row;
   const color = colorOf(row.color);
-  const line = el("div", `display:flex;align-items:center;gap:6px;height:${ROW_H}px;padding:0 8px;`);
-  line.appendChild(drawGraph(row, width));
-  line.appendChild(createAvatar(commit.author.name, commit.author.email, AVATAR_ROW));
+  const line = el("div", `display:flex;align-items:center;gap:8px;height:${ROW_H}px;padding:0 8px;`);
+  const graph = el("div", `position:relative;flex-shrink:0;width:${width * LANE_W}px;height:${ROW_H}px;`);
+  const avatar = createAvatar(commit.author.name, commit.author.email, DETAILED ? AVATAR_BESIDE : AVATAR_ROW);
+  const node = el(
+    "span",
+    `position:absolute;display:flex;border-radius:50%;box-shadow:0 0 0 2px ${color};` +
+      `left:${row.lane * LANE_W + (LANE_W - AVATAR_ROW) / 2}px;top:${(ROW_H - AVATAR_ROW) / 2}px;`,
+  );
+  graph.appendChild(drawGraph(row, width));
+  line.appendChild(graph);
+  if (DETAILED) {
+    // Detailed: ponto na raia e avatar ao lado do grafo.
+    line.style.gap = "6px";
+    line.appendChild(avatar);
+  } else {
+    node.appendChild(avatar);
+    graph.appendChild(node);
+  }
 
   const info = el("div", "flex:1;min-width:0;");
   const title = el("div", "display:flex;gap:4px;align-items:center;white-space:nowrap;font-size:13px;min-width:0;overflow:hidden;");
@@ -474,9 +515,10 @@ function renderRow(row: GraphRow<CommitInfo>, width: number, labels: RowLabels):
     ),
     ...labels.tags.map((name) => badge("tag", { label: name, icon: "tag", dashed: true })),
   ];
-  title.append(...badges.slice(0, 2));
-  if (badges.length > 2) {
-    const rest = badge("more", { label: `+${badges.length - 2}` });
+  // Uma etiqueta e o resto em "+N": badge e mensagem dividem a mesma linha.
+  title.append(...badges.slice(0, 1));
+  if (badges.length > 1) {
+    const rest = badge("more", { label: `+${badges.length - 1}` });
     rest.style.flexShrink = "0";
     title.appendChild(rest);
   }
@@ -489,14 +531,18 @@ function renderRow(row: GraphRow<CommitInfo>, width: number, labels: RowLabels):
   }
   title.appendChild(el("span", "flex:1;min-width:30%;overflow:hidden;text-overflow:ellipsis;", commit.message.split("\n")[0]));
 
-  const date = new Date(commit.author.timestamp * 1000).toLocaleDateString();
-  const meta = el(
-    "div",
-    "font-size:11px;opacity:0.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;",
-    `${commit.oid.slice(0, 7)} · ${commit.author.name} · ${date}`,
-  );
-
-  info.append(title, meta);
+  info.appendChild(title);
+  // Sem a linha, hash, autor e data ficam só nos detalhes.
+  if (SHOW_META) {
+    const date = new Date(commit.author.timestamp * 1000).toLocaleDateString();
+    const meta = el(
+      "div",
+      "font-size:11px;opacity:0.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;",
+      `${commit.oid.slice(0, 7)} · ${commit.author.name} · ${date}`,
+    );
+    meta.dataset.meta = "";
+    info.appendChild(meta);
+  }
   line.appendChild(info);
   return line;
 }
@@ -785,22 +831,30 @@ export function createCommitGraphView(container: HTMLElement) {
   let token = 0;
   // Sobrevive ao "carregar mais" e a fechar/abrir a página.
   const filter: GraphFilter = { query: "", author: "" };
+  // O grafo que está na tela: ele fica visível enquanto é atualizado.
+  let shown: { key: unknown; depth: number; wip: HTMLElement } | null = null;
 
   async function load(repo: GraphSource | null, depth = PAGE_SIZE): Promise<void> {
     const myToken = ++token;
-    const message = (text: string) =>
+    const message = (text: string) => {
+      shown = null;
       container.replaceChildren(el("p", "padding:16px;text-align:center;", text));
+    };
 
     if (!repo) {
       message("No active repository. Open the Git Lens tab and try again.");
       return;
     }
-    // No "carregar mais", mantém a lista atual na tela.
-    if (depth === PAGE_SIZE) message("Loading histories...");
+    // Mesmo repositório: atualiza por trás, sem perder os commits já carregados.
+    const key = repo.dir ?? repo;
+    const previous = shown?.key === key ? shown : null;
+    if (previous) depth = Math.max(depth, previous.depth);
+    else message("Loading histories...");
 
     try {
       const { rows, refs, tags, current, branches, sync, upstream, headOid, hasMore } = await loadGraph(repo, depth);
       if (myToken !== token) return; // resposta antiga
+      applyGraphStyle();
       if (rows.length === 0) {
         message("No commits yet.");
         return;
@@ -1305,12 +1359,16 @@ export function createCommitGraphView(container: HTMLElement) {
       }
       renderList();
 
-      const wip = el("div", "");
+      // A caixa do WIP é reaproveitada: não pisca e guarda o rascunho do commit.
+      const wip = previous?.wip ?? el("div", "");
+      const wipOpen = !!wip.querySelector('[aria-expanded="true"]');
+      // Os arquivos podem ter mudado: o conteúdo lido antes não vale.
+      readCache.delete(wip);
       const merging = el("div", "");
       const nodes: HTMLElement[] = [toolbar, merging, wip, list];
       void showMergePanel(repo, merging, () => void load(repo, depth));
       // Sem await: o status de um repo grande demora e não pode segurar o grafo.
-      void showWip(repo, wip, false, () => void load(repo, depth));
+      void showWip(repo, wip, wipOpen, () => void load(repo, depth));
       if (hasMore) {
         const more = actionButton("Load more", "display:flex;margin:12px auto;");
         more.addEventListener("click", () => {
@@ -1322,6 +1380,7 @@ export function createCommitGraphView(container: HTMLElement) {
         nodes.push(more);
       }
       container.replaceChildren(...nodes);
+      shown = { key, depth, wip };
     } catch (err) {
       if (myToken !== token) return;
       console.error("[CommitGraph] failed to load:", err);

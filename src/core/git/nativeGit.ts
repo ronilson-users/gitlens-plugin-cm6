@@ -447,14 +447,47 @@ const native: Record<string, (dir: string, ...args: any[]) => Promise<unknown>> 
   },
 };
 
+// Posições dos argumentos que o Git recebe como ref.
+const REF_ARGS: Record<string, number[]> = {
+  checkoutBranch: [0],
+  createBranch: [0, 2],
+  deleteBranch: [0],
+  isMergedIntoHead: [0],
+  mergeInto: [0],
+  startMerge: [0],
+  startRebase: [0],
+  rebaseOnto: [0],
+  startCherryPick: [0],
+  cherryPickCommit: [0],
+  revertCommit: [0],
+  fastForward: [0],
+};
+
+// Um ref começando com "-" seria lido pelo Git como opção (ex.: --output=arquivo).
+function assertSafeRefs(name: string, args: unknown[]): void {
+  const refs = (REF_ARGS[name] ?? []).map((index) => args[index]);
+  for (const arg of args) {
+    if (arg && typeof arg === "object") {
+      const { ref, remote } = arg as { ref?: unknown; remote?: unknown };
+      refs.push(ref, remote);
+    }
+  }
+  const bad = refs.find((value) => typeof value === "string" && value.startsWith("-"));
+  if (bad) throw new Error(`Invalid Git reference: "${bad}".`);
+}
+
 export function installNativeGit(target: { prototype: object }): void {
   const proto = target.prototype as Record<string, any>;
   for (const name of Object.keys(native)) {
     const original = proto[name];
     proto[name] = function (this: { dir: string }, ...args: unknown[]) {
-      return terminalPath(this.dir)
-        ? native[name](this.dir, ...args)
-        : original.apply(this, args);
+      if (!terminalPath(this.dir)) return original.apply(this, args);
+      try {
+        assertSafeRefs(name, args);
+      } catch (error) {
+        return Promise.reject(error);
+      }
+      return native[name](this.dir, ...args);
     };
   }
 }

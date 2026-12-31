@@ -35,6 +35,25 @@ export const FIELDS: Array<{
       ["off", "Hidden"],
     ],
   },
+  {
+    key: "graphStyle",
+    label: "Graph style",
+    type: "select",
+    options: [
+      ["compact", "Compact"],
+      ["detailed", "Detailed"],
+    ],
+  },
+  {
+    key: "graphCommitMeta",
+    label: "Commit details line (hash · author · date)",
+    type: "select",
+    options: [
+      ["auto", "Detailed style only"],
+      ["show", "Always show"],
+      ["hide", "Hidden"],
+    ],
+  },
   { key: "showAvatarPhotos", label: "Author photos (Gravatar / GitHub)", type: "boolean" },
   { key: "enableStatusBar",  label: "Status bar",            type: "boolean" },
   { key: "enableNotifications", label: "Notifications",      type: "boolean" },
