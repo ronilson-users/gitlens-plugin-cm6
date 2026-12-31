@@ -1,3 +1,25 @@
-  # Changelogs
-  
+# Changelogs
 
+## v1.0.1
+
+### Security
+- Native Git now rejects branch, ref and remote names that start with `-`, preventing Git option injection.
+
+### Changed
+- "Author photos" is now off by default.
+
+### Fixed
+- Updated the repository link and author GitHub username in `plugin.json`.
+
+## v1.0.0
+
+First release.
+
+- Commit Graph with search, commit details and diffs.
+- Merge, cherry-pick, rebase, revert and manual conflict resolution (Acode terminal folders).
+- Side panel: changes, commits, branches, tags, remotes, stashes, contributors, file history and Search & Compare.
+- Fetch, pull, push and publish, with GitHub / GitLab tokens.
+- Inline blame, gutter blame bars and change markers.
+- Current branch in the status bar.
+- Native Git in Acode terminal folders, isomorphic-git elsewhere.
+- Read-only MCP tools for AI assistants.
