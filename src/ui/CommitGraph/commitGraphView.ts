@@ -785,18 +785,25 @@ export function createCommitGraphView(container: HTMLElement) {
   let token = 0;
   // Sobrevive ao "carregar mais" e a fechar/abrir a página.
   const filter: GraphFilter = { query: "", author: "" };
+  // O grafo que está na tela: ele fica visível enquanto é atualizado.
+  let shown: { key: unknown; depth: number; wip: HTMLElement } | null = null;
 
   async function load(repo: GraphSource | null, depth = PAGE_SIZE): Promise<void> {
     const myToken = ++token;
-    const message = (text: string) =>
+    const message = (text: string) => {
+      shown = null;
       container.replaceChildren(el("p", "padding:16px;text-align:center;", text));
+    };
 
     if (!repo) {
       message("No active repository. Open the Git Lens tab and try again.");
       return;
     }
-    // No "carregar mais", mantém a lista atual na tela.
-    if (depth === PAGE_SIZE) message("Loading histories...");
+    // Mesmo repositório: atualiza por trás, sem perder os commits já carregados.
+    const key = repo.dir ?? repo;
+    const previous = shown?.key === key ? shown : null;
+    if (previous) depth = Math.max(depth, previous.depth);
+    else message("Loading histories...");
 
     try {
       const { rows, refs, tags, current, branches, sync, upstream, headOid, hasMore } = await loadGraph(repo, depth);
@@ -1305,12 +1312,16 @@ export function createCommitGraphView(container: HTMLElement) {
       }
       renderList();
 
-      const wip = el("div", "");
+      // A caixa do WIP é reaproveitada: não pisca e guarda o rascunho do commit.
+      const wip = previous?.wip ?? el("div", "");
+      const wipOpen = !!wip.querySelector('[aria-expanded="true"]');
+      // Os arquivos podem ter mudado: o conteúdo lido antes não vale.
+      readCache.delete(wip);
       const merging = el("div", "");
       const nodes: HTMLElement[] = [toolbar, merging, wip, list];
       void showMergePanel(repo, merging, () => void load(repo, depth));
       // Sem await: o status de um repo grande demora e não pode segurar o grafo.
-      void showWip(repo, wip, false, () => void load(repo, depth));
+      void showWip(repo, wip, wipOpen, () => void load(repo, depth));
       if (hasMore) {
         const more = actionButton("Load more", "display:flex;margin:12px auto;");
         more.addEventListener("click", () => {
@@ -1322,6 +1333,7 @@ export function createCommitGraphView(container: HTMLElement) {
         nodes.push(more);
       }
       container.replaceChildren(...nodes);
+      shown = { key, depth, wip };
     } catch (err) {
       if (myToken !== token) return;
       console.error("[CommitGraph] failed to load:", err);
