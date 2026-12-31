@@ -1,5 +1,11 @@
 # Changelogs
 
+## Unreleased
+
+### Added
+- "Graph style" setting: Compact (default) or Detailed (dot on the lane, avatar beside the graph and a second line per commit). Applied the next time the graph loads.
+- "Commit details line" setting: show the hash · author · date line in Detailed only, always, or never.
+
 ## v1.0.1
 
 ### Security

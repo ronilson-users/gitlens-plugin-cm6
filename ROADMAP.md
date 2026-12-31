@@ -22,14 +22,14 @@ Prioridade: **[agora]** (no máximo três); o resto fica para depois.
 - [ ] Topo do grafo: encurtar "(since last fetch)" para não quebrar a linha
 
 ### Redesenho do Commit Graph
-- [ ] Linha compacta, com o avatar como nó do grafo
+- [x ] Linha compacta, com o avatar como nó do grafo
 - [ ] Working Changes com círculo tracejado ligado ao HEAD
 
 ## Desempenho
 
 Problema: ao entrar no grafo e depois de fetch ou push, o histórico de todas as branches é relido e a tela é redesenhada inteira. Não precisa de React. Fazer nesta ordem:
 
-- [ ] [agora] 1. Não apagar a tela: mostrar o último grafo na hora e atualizar por trás
+- [x] 1. Não apagar a tela: mostrar o último grafo na hora e atualizar por trás
 - [ ] 2. Impressão digital do repositório (HEAD, branches, remotas e tags): se nada mudou, usar o grafo guardado
 - [ ] Medir no celular antes de seguir para os itens 3 e 4
 - [ ] 3. Guardar os commits já lidos e buscar só os novos (commit não muda)
