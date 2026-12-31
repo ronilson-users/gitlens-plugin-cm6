@@ -30,7 +30,7 @@ Prioridade: **[agora]** (no máximo três); o resto fica para depois.
 Problema: ao entrar no grafo e depois de fetch ou push, o histórico de todas as branches é relido e a tela é redesenhada inteira. Não precisa de React. Fazer nesta ordem:
 
 - [x] 1. Não apagar a tela: mostrar o último grafo na hora e atualizar por trás
-- [ ] 2. Impressão digital do repositório (HEAD, branches, remotas e tags): se nada mudou, usar o grafo guardado
+- [x] 2. Impressão digital do repositório (HEAD, branches, remotas e tags): se nada mudou, usar o grafo guardado
 - [ ] Medir no celular antes de seguir para os itens 3 e 4
 - [ ] 3. Guardar os commits já lidos e buscar só os novos (commit não muda)
 - [ ] 4. Redesenhar só as linhas alteradas (identificar pelo hash; conferir badge, seta e desenho das linhas)
