@@ -60,7 +60,7 @@ export function createNativeHttp(
   return {
     async request({ url, method = "GET", headers = {}, body }) {
       if (!plugin) {
-        throw new Error("Plugin HTTP nativo indisponível neste Acode.");
+        throw new Error("Native HTTP plugin is not available in this Acode.");
       }
 
       const options: Record<string, unknown> = {
@@ -83,7 +83,7 @@ export function createNativeHttp(
           // Status HTTP (401, 404...) segue para o isomorphic-git tratar.
           if (failure.status >= 100) resolve(failure);
           // Negativo = rede/tempo esgotado. Sem URL nem cabeçalhos no erro.
-          else reject(new Error(`Falha de rede (código ${failure.status}).`));
+          else reject(new Error(`Network failure (code ${failure.status}).`));
         });
       });
 

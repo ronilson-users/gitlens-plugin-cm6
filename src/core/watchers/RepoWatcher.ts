@@ -50,7 +50,7 @@ export class RepoWatcher {
   
   private onFolderChange = (): void => {
     void this.refresh();
-  };
+  }
   private editorManagerWired = false;
   private destroyed = false;
   private wireAttempts = 0;
@@ -259,7 +259,7 @@ private async checkGitEntry(
       folder.lsDir(),
       new Promise<never>((_, reject) =>
         setTimeout(
-          () => reject(new Error(`Tempo esgotado ao listar "${folderUrl}" (15s)`)),
+          () => reject(new Error(`Timed out listing "${folderUrl}" (15s)`)),
           15_000,
         ),
       ),
@@ -267,7 +267,7 @@ private async checkGitEntry(
     const git = entries.find((entry) => entry.name === ".git");
     if (!git) return "none";
     // No Terminal Public o Git real entende worktrees (.git é um arquivo).
-    const terminal = folderUrl.includes("com.foxdebug.acode/files/public");
+    const terminal = /com\.foxdebug\.acode(free)?\/files\/public/.test(folderUrl);
     return git.isDirectory || terminal ? "repo" : "linked";
   } catch (error) {
     // 🔧 TRATAMENTO ESPECÍFICO PARA ERRO DE PERMISSÃO

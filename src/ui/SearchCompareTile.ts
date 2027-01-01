@@ -60,7 +60,7 @@ export function mountSearchCompareTile(
   const base = el("select", selectStyle);
   const target = el("select", selectStyle);
   base.setAttribute("aria-label", "Branch base");
-  target.setAttribute("aria-label", "Comparar com");
+  target.setAttribute("aria-label", "Compare with");
 
   const swap = el(
     "button",
@@ -102,7 +102,7 @@ export function mountSearchCompareTile(
       fill(target, branches.find((name) => name !== base.value));
     } catch (err) {
       console.error("[Compare] branches:", err);
-      message("Não foi possível listar as branches.");
+      message("Could not list branches.");
     }
   }
 
@@ -145,14 +145,14 @@ export function mountSearchCompareTile(
       output.appendChild(chips);
 
       if (sides.length === 0 && result.files.length === 0) {
-        message("As duas branches são iguais.");
+        message("Both branches are identical.");
         return;
       }
       for (const side of sides) {
-        output.appendChild(commitList(`Só em ${side.name}`, side.commits));
+        output.appendChild(commitList(`Only in ${side.name}`, side.commits));
       }
 
-      const files = section("Arquivos", result.files.length, true);
+      const files = section("Files", result.files.length, true);
       for (const file of result.files.slice(0, FILES_SHOWN)) {
         files.appendChild(renderFile(source, result.targetOid, file));
       }
@@ -162,7 +162,7 @@ export function mountSearchCompareTile(
       output.appendChild(files);
     } catch (err) {
       console.error("[Compare] failed:", err);
-      if (!disposed) message("Não foi possível comparar.");
+      if (!disposed) message("Could not compare.");
     } finally {
       button.disabled = false;
     }

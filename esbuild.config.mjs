@@ -61,9 +61,9 @@ const buildConfig = {
   },
   plugins: [
     sassPlugin({
-      // Compila o .scss e injeta um <style> no <head> automaticamente
-      // quando o import roda (equivalente ao style-loader do webpack).
-      type: "style",
+      // Entrega o CSS compilado como string; o main.ts cria o <style>
+      // no init e o remove no unmount.
+      type: "css-text",
     }),
     zipPlugin,
   ],

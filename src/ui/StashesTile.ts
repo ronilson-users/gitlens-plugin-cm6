@@ -41,7 +41,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
     promise,
     new Promise<T>((_, reject) =>
       setTimeout(
-        () => reject(new Error(`Tempo esgotado ao ${label} (${(ms / 1000).toFixed(0)}s).`)),
+        () => reject(new Error(`Timed out: ${label} (${(ms / 1000).toFixed(0)}s).`)),
         ms,
       ),
     ),
@@ -67,15 +67,15 @@ export function mountStashesTile(tile: Tile, repo: GitRepo): StashesTileHandle {
   const newStashBtn = document.createElement("button");
   newStashBtn.type = "button";
   newStashBtn.className = "gl-changes-toolbar__btn";
-  newStashBtn.title = "Guardar mudanças (stash)";
-  newStashBtn.setAttribute("aria-label", "Guardar mudanças");
+  newStashBtn.title = "Stash changes";
+  newStashBtn.setAttribute("aria-label", "Stash changes");
   newStashBtn.setAttribute("aria-expanded", "false");
   newStashBtn.innerHTML = ICON_PLUS;
   newStashBtn.addEventListener("click", () => toggleForm());
 
   toolbar.append(countEl, newStashBtn);
 
-  // ---- Formulário "Guardar mudanças" ---------------------------------
+  // ---- Formulário "Stash changes" ---------------------------------
   const form = document.createElement("div");
   form.className = "gl-tags-form";
   form.hidden = true;
@@ -83,8 +83,8 @@ export function mountStashesTile(tile: Tile, repo: GitRepo): StashesTileHandle {
   const messageInput = document.createElement("input");
   messageInput.type = "text";
   messageInput.className = "gl-tags-form__name";
-  messageInput.placeholder = "Mensagem do stash (opcional)";
-  messageInput.setAttribute("aria-label", "Mensagem do stash");
+  messageInput.placeholder = "Stash message (optional)";
+  messageInput.setAttribute("aria-label", "Stash message");
 
   const formActions = document.createElement("div");
   formActions.className = "gl-tags-form__actions";
@@ -92,7 +92,7 @@ export function mountStashesTile(tile: Tile, repo: GitRepo): StashesTileHandle {
   const cancelBtn = document.createElement("button");
   cancelBtn.type = "button";
   cancelBtn.className = "gl-btn gl-btn--secondary";
-  cancelBtn.textContent = "Cancelar";
+  cancelBtn.textContent = "Cancel";
   cancelBtn.addEventListener("click", () => closeForm());
 
   const stashBtn = document.createElement("button");
@@ -168,7 +168,7 @@ export function mountStashesTile(tile: Tile, repo: GitRepo): StashesTileHandle {
       if (myToken !== renderToken) return;
       console.error("[StashesTile] listStashes failed:", err);
       tile.setBadge(null);
-      countEl.textContent = "erro";
+      countEl.textContent = "error";
       listEl.innerHTML = "";
       listEl.appendChild(renderCommitEmpty("Unable to load the stashes."));
     }
@@ -243,8 +243,8 @@ export function mountStashesTile(tile: Tile, repo: GitRepo): StashesTileHandle {
     const popBtn = document.createElement("button");
     popBtn.type = "button";
     popBtn.className = "gl-tags-item__action gl-stash-action--primary";
-    popBtn.title = "Aplicar e remover da lista (pop)";
-    popBtn.setAttribute("aria-label", `Aplicar e remover stash@{${entry.index}}`);
+    popBtn.title = "Apply and remove from the list (pop)";
+    popBtn.setAttribute("aria-label", `Pop stash@{${entry.index}}`);
     popBtn.innerHTML = ICON_CHEVRON_CLOSED;
     popBtn.addEventListener("click", () => void handlePop(entry, li, popBtn));
 
@@ -252,8 +252,8 @@ export function mountStashesTile(tile: Tile, repo: GitRepo): StashesTileHandle {
     const applyBtn = document.createElement("button");
     applyBtn.type = "button";
     applyBtn.className = "gl-tags-item__action";
-    applyBtn.title = "Aplicar sem remover da lista";
-    applyBtn.setAttribute("aria-label", `Aplicar stash@{${entry.index}} (manter na lista)`);
+    applyBtn.title = "Apply and keep in the list";
+    applyBtn.setAttribute("aria-label", `Apply stash@{${entry.index}} (keep in the list)`);
     applyBtn.textContent = "A";
     applyBtn.addEventListener("click", () => void handleApply(entry, li, applyBtn));
 
@@ -261,8 +261,8 @@ export function mountStashesTile(tile: Tile, repo: GitRepo): StashesTileHandle {
     const delBtn = document.createElement("button");
     delBtn.type = "button";
     delBtn.className = "gl-tags-item__action gl-tags-item__action--delete";
-    delBtn.title = "Descartar sem aplicar";
-    delBtn.setAttribute("aria-label", `Descartar stash@{${entry.index}}`);
+    delBtn.title = "Drop without applying";
+    delBtn.setAttribute("aria-label", `Drop stash@{${entry.index}}`);
     delBtn.innerHTML = ICON_TRASH;
     delBtn.addEventListener("click", () => void handleDrop(entry, li, delBtn));
 
@@ -359,7 +359,7 @@ export function mountStashesTile(tile: Tile, repo: GitRepo): StashesTileHandle {
       li.classList.remove("gl-tags-item--busy");
       btn.disabled = false;
       console.error("[StashesTile] stashDrop failed:", err);
-      notifyError(`Não foi possível descartar stash@{${entry.index}}.`);
+      notifyError(`Could not drop stash@{${entry.index}}.`);
     }
   }
 

@@ -125,8 +125,8 @@ export class Tile {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.textContent = "⋮";
-    btn.title = "Mais ações";
-    btn.setAttribute("aria-label", "Mais ações");
+    btn.title = "More actions";
+    btn.setAttribute("aria-label", "More actions");
     btn.style.cssText =
       "position:absolute;top:0;right:0;width:36px;height:36px;padding:0;border:none;" +
       "background:transparent;color:var(--text-primary);font-size:18px;";

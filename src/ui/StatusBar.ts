@@ -49,10 +49,10 @@ function item(label: string, icon?: string, title?: string): HTMLElement {
 function syncItem(sync: SyncState["sync"]): HTMLElement | null {
   if (!sync || sync.kind === "none") return null;
   if (sync.kind === "publish") {
-    return item("", ICON_PUBLISH, "Branch não publicada");
+    return item("", ICON_PUBLISH, "Branch not published");
   }
   if (sync.kind === "unknown") {
-    return item("↕", undefined, "Não foi possível comparar com o upstream");
+    return item("↕", undefined, "Could not compare with upstream");
   }
   const parts: string[] = [];
   if (sync.ahead) parts.push(`↑${sync.ahead}`);
@@ -104,7 +104,7 @@ export function mountStatusBar(): StatusBarHandle {
       push.append(item("✓ Enviado"));
       hideTimer = setTimeout(() => setPushStatus({ state: "idle" }), 3000);
     } else if (status.state === "error") {
-      push.append(item("✕ Falha no push — toque para ver"));
+      push.append(item("✕ Push failed — tap to view"));
     }
   }
 

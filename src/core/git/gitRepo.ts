@@ -415,7 +415,7 @@ export class GitRepo {
     author: GitAuthor,
   ): Promise<"merged" | "fast-forward" | "up-to-date"> {
     const branch = await this.currentBranch();
-    if (branch === null) throw new Error("HEAD solto: troque para uma branch.");
+    if (branch === null) throw new Error("Detached HEAD: switch to a branch.");
 
     const result = await git.merge({
       fs: this.fs,
@@ -428,7 +428,7 @@ export class GitRepo {
       noUpdateBranch: true,
     });
     if (result.alreadyMerged) return "up-to-date";
-    if (!result.oid) throw new Error("Merge sem resultado.");
+    if (!result.oid) throw new Error("Merge produced no result.");
     
     await this.fastForward(result.oid);
     return result.fastForward ? "fast-forward" : "merged";
@@ -441,7 +441,7 @@ export class GitRepo {
    */
   async cherryPickCommit(oid: string, committer: GitAuthor): Promise<boolean> {
     const branch = await this.currentBranch();
-    if (branch === null) throw new Error("HEAD solto: troque para uma branch.");
+    if (branch === null) throw new Error("Detached HEAD: switch to a branch.");
   
     const head = await git.resolveRef({ fs: this.fs, dir: this.dir, ref: "HEAD" });
     const contained =
@@ -471,7 +471,7 @@ export class GitRepo {
     committer: GitAuthor,
   ): Promise<"rebased" | "fast-forward" | "up-to-date"> {
     const branch = await this.currentBranch();
-    if (branch === null) throw new Error("HEAD solto: troque para uma branch.");
+    if (branch === null) throw new Error("Detached HEAD: switch to a branch.");
        
     const fs = this.fs;
     const dir = this.dir;
@@ -491,7 +491,7 @@ export class GitRepo {
     while (!(await contains(target, oid))) {
       const { commit } = await git.readCommit({ fs, dir, oid });
       if (commit.parent.length !== 1) {
-        throw new Error("Rebase com commits de merge não é suportado.");
+        throw new Error("Rebasing merge commits is not supported.");
       }
       pending.unshift(oid);
       oid = commit.parent[0];
@@ -530,7 +530,7 @@ export class GitRepo {
    */
   async fastForward(target: string): Promise<void> {
     const branch = await this.currentBranch();
-    if (branch === null) throw new Error("HEAD solto: troque para uma branch.");
+    if (branch === null) throw new Error("Detached HEAD: switch to a branch.");
 
     const changes = await this.diffTrees(target, "HEAD");
     if (changes.length > 0) {

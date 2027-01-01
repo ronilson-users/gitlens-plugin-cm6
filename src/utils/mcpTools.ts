@@ -56,11 +56,11 @@ export function registerGitlensMcpTools(
     (fn: (repo: GitRepo, args: Record<string, unknown>) => Promise<unknown>) =>
     async (args: Record<string, unknown>): Promise<string> => {
       const dir = getDir();
-      if (!dir) return asJson({ error: "Nenhum repositório Git ativo" });
+      if (!dir) return asJson({ error: "No active Git repository" });
       try {
         const repo = new GitRepo(dir);
         if (!(await repo.isRepo())) {
-          return asJson({ error: "A pasta ativa não é um repositório Git" });
+          return asJson({ error: "The active folder is not a Git repository" });
         }
         return asJson(await fn(repo, args));
       } catch (err) {
@@ -157,7 +157,7 @@ export function registerGitlensMcpTools(
       },
       handler: withRepo(async (repo, args) => {
         const oid = typeof args.oid === "string" ? args.oid : "";
-        if (!oid) throw new Error("Parâmetro 'oid' é obrigatório");
+        if (!oid) throw new Error("Parameter 'oid' is required");
         const files = await repo.changedFiles(oid);
         return {
           oid,

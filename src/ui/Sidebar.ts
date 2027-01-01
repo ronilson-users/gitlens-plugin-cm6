@@ -613,7 +613,7 @@ private renderNotARepo(dir: string): HTMLElement {
 
     for (const options of placeholderTiles) {
       const tile = new Tile(options);
-      tile.setContent("Em construção...");
+      tile.setContent("Under construction...");
       wrapper.appendChild(tile.element);
     }
 

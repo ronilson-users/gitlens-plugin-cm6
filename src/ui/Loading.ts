@@ -9,7 +9,7 @@
 // Uso:
 //   container.appendChild(createLoading("Verificando repositório..."));
 
-export function createLoading(message: string = "Carregando..."): HTMLElement {
+export function createLoading(message: string = "Loading..."): HTMLElement {
   const wrapper = document.createElement("div");
   wrapper.className = "gl-loading";
 

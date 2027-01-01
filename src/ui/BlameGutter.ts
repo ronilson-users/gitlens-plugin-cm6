@@ -167,7 +167,7 @@ export class BlameController {
     const line0 = doc.lineAt(view.state.selection.main.head).number - 1;
     const nb = neighborBlock(res.blocks, line0, dir);
     if (!nb) {
-      window.toast?.(dir === 1 ? "Último bloco" : "Primeiro bloco", 1200);
+      window.toast?.(dir === 1 ? "Last block" : "First block", 1200);
       return;
     }
     view.dispatch({
@@ -194,11 +194,11 @@ export class BlameController {
       ? toRepoRelativeFilepath(file?.location ?? null, file?.filename ?? null, repo.dir)
       : null;
     return [
-      `ligado: ${this.enabled ? "sim" : "não"}`,
-      `editor: ${view ? "ok" : "não"}`,
-      `repo: ${repo ? repo.dir : "não detectado"}`,
-      `arquivo: ${path ?? "fora do repo / nenhum"}`,
-      `blame: ${this.result ? this.result.blocks.length + " blocos" : "sem resultado"}`,
+      `enabled: ${this.enabled ? "yes" : "no"}`,
+      `editor: ${view ? "ok" : "no"}`,
+      `repo: ${repo ? repo.dir : "not detected"}`,
+      `file: ${path ?? "outside the repository / none"}`,
+      `blame: ${this.result ? this.result.blocks.length + " blocks" : "no result"}`,
       this.lastError ? `erro: ${this.lastError}` : "",
     ]
       .filter(Boolean)
@@ -458,7 +458,7 @@ export class BlameController {
     const commit = cur.oid ? res.commits[cur.oid] : null;
     pill.textContent = commit
       ? `${commit.authorName} • ${relativeTime(commit.timestamp)} • ${commit.summary}`
-      : "Não commitado";
+      : "Not committed";
     const line = doc.line(cursorLine0 + 1);
     // Posição pelo bloco da linha (estável); coordsAtPos sozinho erra em linha vazia.
     const contentDom = view.contentDOM as HTMLElement | undefined;

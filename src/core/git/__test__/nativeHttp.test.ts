@@ -73,13 +73,13 @@ describe("createNativeHttp", () => {
   it("falha de rede lança sem expor a URL", async () => {
     const { http } = fake({ status: -4, error: "timeout " + url }, false);
     await expect(http.request({ url })).rejects.toThrow(
-      /^Falha de rede \(código -4\)\.$/,
+      /^Network failure \(code -4\)\.$/,
     );
   });
 
   it("sem o plugin, explica", async () => {
     await expect(createNativeHttp(undefined).request({ url })).rejects.toThrow(
-      "indisponível",
+      "not available",
     );
   });
 });

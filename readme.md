@@ -13,8 +13,6 @@
 <img src="https://img.shields.io/badge/esbuild-0966def5?style=for-the-badge&logo=esbuild&logoColor=black" alt="esbuild">
 <img src="https://img.shields.io/badge/license-MIT-2ecc71?style=for-the-badge" alt="MIT">
 
-<p><b>🇺🇸 English</b> | <a href="readme.pt-br.md">🇧🇷 Português</a></p>
-
 </div>
 
 <div style="background:#2a1f14;border:1px solid #e0a030;border-radius:5px;padding:12px 19px;margin:12px 0">
@@ -174,8 +172,8 @@
     <tr><td>End-of-line blame</td><td style="color:#9a9aa5">Show blame at the end of the line</td></tr>
     <tr><td>Blame gutter bars</td><td style="color:#9a9aa5">Position of the bars, or off</td></tr>
     <tr><td>Change markers</td><td style="color:#9a9aa5">Show changed lines in the editor</td></tr>
-    <tr><td>Author photos</td><td style="color:#9a9aa5">Photos from Gravatar / GitHub</td></tr>
-    <tr><td>Folders excluded from scan</td><td style="color:#9a9aa5">Default: <code style="color:#888">node_modules,dist,.git</code></td></tr>
+    <td>Author photos</td><td style="color:#9a9aa5">
+ Photos from Gravatar / GitHub (off by default)</td></tr>   <tr><td>Folders excluded from scan</td><td style="color:#9a9aa5">Default: <code style="color:#888">node_modules,dist,.git</code></td></tr>
     <tr><td>GitHub / GitLab token</td><td style="color:#9a9aa5">Used for remote operations</td></tr>
   </table>
 </div>

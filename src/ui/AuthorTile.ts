@@ -47,7 +47,7 @@ export function mountAuthorTile(
   const saveBtn = document.createElement("button");
   saveBtn.type = "button";
   saveBtn.className = "gl-btn gl-author-form__save";
-  saveBtn.textContent = "Salvar";
+  saveBtn.textContent = "Save";
 
   form.append(nameInput, emailInput, saveBtn);
   tile.setContent(form);
@@ -66,7 +66,7 @@ export function mountAuthorTile(
   function setBusy(value: boolean): void {
     busy = value;
     saveBtn.disabled = value;
-    saveBtn.textContent = value ? "Salvando..." : "Salvar";
+    saveBtn.textContent = value ? "Saving..." : "Save";
   }
 
   // -------------------------------------------------------------------
@@ -109,7 +109,7 @@ export function mountAuthorTile(
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      notifyWarning("Email inválido.");
+      notifyWarning("Invalid email.");
       return;
     }
 
@@ -129,7 +129,7 @@ export function mountAuthorTile(
       notifySuccess("Autor salvo.");
     } catch (err) {
       console.error("[AuthorTile] setAuthor falhou:", err);
-      notifyError("Não foi possível salvar o autor.");
+      notifyError("Could not save the author.");
     } finally {
       setBusy(false);
     }

@@ -14,7 +14,7 @@ import {
   type SecretStore,
   type TokenKey,
 } from "./utils/tokenStore";
-import { setupGitEnv } from "./utils/setupGitEnv";
+import { setupGitEnv, teardownGitEnv } from "./utils/setupGitEnv";
 import { registerPaletteCommand } from "./utils/paletteCommand";
 import { notifyGitError, notifySuccess, notifyWarning } from "./ui/notify"; // ajuste o path se necessário
 import { blockedByUnsaved } from "./ui/unsavedGuard";
@@ -24,7 +24,10 @@ import { setAvatarPhotosProvider } from "./ui/avatar";
 import { RepoWatcher } from "./core/watchers/RepoWatcher";
 import { setExcludedDirsProvider } from "./core/git/gitRepo";
 import { registerGitlensMcpTools } from "./utils/mcpTools";
-import "./css/main.scss";
+// @ts-ignore: o build entrega o CSS compilado como string
+import styles from "./css/main.scss";
+
+const STYLE_ID = "gitlens-styles";
 
 // -----------------------------------------------
 // Tipagem mínima da API `commands` do Acode (Utilities > Commands).
@@ -133,6 +136,12 @@ class GitScopeLens {
 
     // 🔧 Configura o ambiente Git ANTES de qualquer coisa que possa
     // precisar de window.fs/window.pfs.
+    document.getElementById(STYLE_ID)?.remove();
+    const style = document.createElement("style");
+    style.id = STYLE_ID;
+    style.textContent = styles;
+    document.head.appendChild(style);
+
     await setupGitEnv();
 
     this.sidebarApps = acode.require("sidebarApps");
@@ -184,7 +193,7 @@ class GitScopeLens {
       exec: () => {
         const on = this.blame.toggle();
         settingsStore.set("blameEnabled", on);
-        window.toast?.(on ? "Blame Actived" : "Blame desativado", 1500);
+        window.toast?.(on ? "Blame on" : "Blame off", 1500);
         return true;
       },
     });
@@ -224,7 +233,7 @@ class GitScopeLens {
         const on = this.changeMarks.toggle();
         settingsStore.set("changeMarks", on);
         window.toast?.(
-          on ? "Marcas de mudança ativadas" : "Marcas de mudança desativadas",
+          on ? "Change marks on" : "Change marks off",
           1500,
         );
         return true;
@@ -455,7 +464,7 @@ class GitScopeLens {
           promptType: "password",
           // O token nunca vai para a tela: a máscara só indica que há um salvo.
           value: config[field.key] ? TOKEN_MASK : "",
-          valueText: (v: unknown) => (v ? TOKEN_MASK : "Não definido"),
+          valueText: (v: unknown) => (v ? TOKEN_MASK : "Not set"),
         };
       }
 
@@ -485,7 +494,7 @@ class GitScopeLens {
           void saveToken(key, token).then((ok) => {
             if (!ok)
               window.toast?.(
-                "Não foi possível salvar o token com segurança.",
+                "Could not save the token securely.",
                 3000,
               );
           });
@@ -558,8 +567,8 @@ class GitScopeLens {
     this.commitsGraphPage?.close();
     this.commitsGraphPage = null;
 
-    // eslint-disable-next-line no-console
-    console.log("Plugin destruído");
+    teardownGitEnv();
+    document.getElementById(STYLE_ID)?.remove();
   }
 }
 

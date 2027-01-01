@@ -1,10 +1,14 @@
 # Changelogs
 
-## Unreleased
+## v1.0.2
 
 ### Added
 - "Graph style" setting: Compact (default) or Detailed (dot on the lane, avatar beside the graph and a second line per commit). Applied the next time the graph loads.
 - "Commit details line" setting: show the hash · author · date line in Detailed only, always, or never.
+
+### Fixed
+- Terminal Public folders now work in the free version of Acode.
+- Folders opened as `file:///storage/emulated/0/...` now resolve to the correct path.
 
 ## v1.0.1
 
@@ -16,6 +20,7 @@
 
 ### Fixed
 - Updated the repository link and author GitHub username in `plugin.json`.
+- Fixed the Native Git table in the readme.
 
 ## v1.0.0
 
@@ -29,5 +34,3 @@ First release.
 - Current branch in the status bar.
 - Native Git in Acode terminal folders, isomorphic-git elsewhere.
 - Read-only MCP tools for AI assistants.
-
-## v1.0.1

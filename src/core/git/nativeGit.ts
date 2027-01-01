@@ -7,7 +7,7 @@
 // Nas demais pastas, o GitRepo segue com o isomorphic-git.
 import type { CommitInfo, GitAuthor, RawFileStatus } from "./gitRepo";
 
-const TERMINAL = /com\.foxdebug\.acode\/files(\/public(?:\/.*?)?)\/?$/;
+const TERMINAL = /com\.foxdebug\.acode(?:free)?\/files(\/public(?:\/.*?)?)\/?$/;
 
 export function terminalPath(dir: string): string | null {
   const match = dir.match(TERMINAL);

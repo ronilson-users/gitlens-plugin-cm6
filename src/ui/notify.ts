@@ -75,7 +75,7 @@ function register(kind: ToastKind, message: string): boolean {
 }
 
 function show(kind: ToastKind, message: string): void {
-  const text = message.trim() || "Operação concluída";
+  const text = message.trim() || "Done";
   if (register(kind, text)) return;
   const stack = getStack();
 

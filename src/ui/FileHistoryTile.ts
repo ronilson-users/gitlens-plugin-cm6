@@ -106,7 +106,7 @@ export function mountFileHistoryTile(
     }
 
     listEl.innerHTML = "";
-    listEl.appendChild(createLoading("Carregando histórico..."));
+    listEl.appendChild(createLoading("Loading history..."));
 
     try {
       const commits = await repo.log({ filepath, depth: DEPTH });

@@ -31,14 +31,14 @@ export function relativeTime(
   const s = Math.max(0, nowSec - timestampSec);
   if (s < 60) return "agora";
   const min = Math.floor(s / 60);
-  if (min < 60) return `há ${min} min`;
+  if (min < 60) return `${min} min ago`;
   const h = Math.floor(min / 60);
-  if (h < 24) return `há ${h} h`;
+  if (h < 24) return `${h} h ago`;
   const d = Math.floor(h / 24);
-  if (d < 7) return `há ${plural(d, "dia", "dias")}`;
-  if (d < 30) return `há ${plural(Math.floor(d / 7), "semana", "semanas")}`;
-  if (d < 365) return `há ${plural(Math.floor(d / 30), "mês", "meses")}`;
-  return `há ${plural(Math.floor(d / 365), "ano", "anos")}`;
+  if (d < 7) return `${plural(d, "day", "days")} ago`;
+  if (d < 30) return `${plural(Math.floor(d / 7), "week", "weeks")} ago`;
+  if (d < 365) return `${plural(Math.floor(d / 30), "month", "months")} ago`;
+  return `${plural(Math.floor(d / 365), "year", "years")} ago`;
 }
 
 /** Índice do bloco que contém `line` (busca binária); -1 se fora do arquivo. */

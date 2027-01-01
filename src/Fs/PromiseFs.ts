@@ -67,10 +67,10 @@ function fileSystem(uri: string) {
         const timeout = new Promise<never>((_, reject) => {
           timer = setTimeout(() => {
             console.error(
-              `[fileSystem TIMEOUT] ${label} não respondeu em ${FS_CALL_TIMEOUT_MS / 1000}s — provável IPC nativa presa (SAF).`,
+              `[fileSystem TIMEOUT] ${label} did not respond in ${FS_CALL_TIMEOUT_MS / 1000}s — native IPC (SAF) is probably stuck.`,
             );
             const err: Error & { code?: string } = new Error(
-              `Tempo esgotado: ${label} (${FS_CALL_TIMEOUT_MS / 1000}s)`,
+              `Timed out: ${label} (${FS_CALL_TIMEOUT_MS / 1000}s)`,
             );
             // Marca o erro pra o _stat() NÃO confundir timeout com
             // "arquivo não existe" (ver isTimeoutError).
