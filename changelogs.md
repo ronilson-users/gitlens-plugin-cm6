@@ -6,6 +6,10 @@
 - "Graph style" setting: Compact (default) or Detailed (dot on the lane, avatar beside the graph and a second line per commit). Applied the next time the graph loads.
 - "Commit details line" setting: show the hash · author · date line in Detailed only, always, or never.
 
+### Changed
+- The Commit Graph now refreshes faster: history is only read again when HEAD, branches, remotes or tags change.
+- The readme now shows the terminal Public folder path for the free and paid versions of Acode.
+
 ### Fixed
 - Terminal Public folders now work in the free version of Acode.
 - Folders opened as `file:///storage/emulated/0/...` now resolve to the correct path.

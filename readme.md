@@ -148,9 +148,17 @@
       <th style="color:#0966def5;text-align:left">Open folder</th>
       <th style="color:#9a9aa5;text-align:left">What is used</th>
     </tr>
-    <tr><td>Acode Public terminal (e.g. <code>/public</code>)</td><td style="color:#9a9aa5">The Git installed in the terminal (native Git), with all features</td></tr>
+    <tr><td>Acode terminal <b>Public</b> folder, free or paid app (paths below)</td><td style="color:#9a9aa5">The Git installed in the terminal (native Git), with all features</td></tr>
     <tr><td>Termux (e.g. <code>/data/data/com.termux/files/home</code>)</td><td style="color:#9a9aa5">isomorphic-git, a JavaScript Git bundled with the plugin. No revert and no manual conflict resolution</td></tr>
   </table>
+  <p style="color:#9a9aa5">
+    The Public folder is <code>/public</code> inside the terminal. On Android, its path depends on the Acode version you installed:
+  </p>
+  <ul style="color:#9a9aa5">
+    <li><b>Free:</b> <code>/data/data/com.foxdebug.acodefree/files/public</code></li>
+    <li><b>Paid:</b> <code>/data/data/com.foxdebug.acode/files/public</code></li>
+  </ul>
+  <p style="color:#9a9aa5">Both are supported.</p>
 </div>
 
 <div style="background:#1e1e24;border:1px solid #333;border-radius:5px;padding:19px;margin:12px 0">
