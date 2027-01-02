@@ -370,6 +370,23 @@ private renderNotARepo(dir: string): HTMLElement {
     });
     this.cleanups.push(guideHandle.unsubscribe);
 
+   // ---------------------------------------------------------------
+    // Author (antes do Commit — fornece isConfigured())
+    // ---------------------------------------------------------------
+    const authorTile = new Tile({
+      title: "Author",
+      defaultOpen: false,
+      icon: ICON_AUTHOR,
+      accentColor: "var(--accent-color)",
+      highlightOpen: true,
+    });
+    wrapper.appendChild(authorTile.element);
+    const authorHandle = mountAuthorTile(authorTile, repo);
+    // Hoje é no-op, mas empurramos mesmo assim: a regra do array é
+    // "todo mount* empurra" — sem exceções que viram bug quando o
+    // mount* deixa de ser stateless.
+    this.cleanups.push(authorHandle.unsubscribe);
+
     // ---------------------------------------------------------------
     // Branch
     // ---------------------------------------------------------------
@@ -438,23 +455,7 @@ private renderNotARepo(dir: string): HTMLElement {
       changesHandle.dirtyStore.subscribe((dirty) => bar?.setDirty(dirty)),
     );
 
-    // ---------------------------------------------------------------
-    // Author (antes do Commit — fornece isConfigured())
-    // ---------------------------------------------------------------
-    const authorTile = new Tile({
-      title: "Author",
-      defaultOpen: false,
-      icon: ICON_AUTHOR,
-      accentColor: "var(--accent-color)",
-      highlightOpen: true,
-    });
-    wrapper.appendChild(authorTile.element);
-    const authorHandle = mountAuthorTile(authorTile, repo);
-    // Hoje é no-op, mas empurramos mesmo assim: a regra do array é
-    // "todo mount* empurra" — sem exceções que viram bug quando o
-    // mount* deixa de ser stateless.
-    this.cleanups.push(authorHandle.unsubscribe);
-
+ 
     // ---------------------------------------------------------------
     // Commit (consome stagedStore + isConfigured)
     // ---------------------------------------------------------------

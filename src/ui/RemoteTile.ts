@@ -10,7 +10,12 @@ import { fetchBranch } from "../core/git/fetchBranch";
 import { pullBranch } from "../core/git/pullBranch";
 import { pushBranch } from "../core/git/pushBranch";
 import { renderCommitEmpty } from "./commitItem";
-import { notifyError, notifySuccess, notifyGitError, notifyWarning } from "./notify";
+import {
+  notifyError,
+  notifySuccess,
+  notifyGitError,
+  notifyWarning,
+} from "./notify";
 import { ICON_CLOUD } from "./icons";
 import { openFileMenu } from "./fileMenu";
 import { askConfirm } from "./confirmDialog";
@@ -75,7 +80,9 @@ export function mountRemoteTile(
       showRunning();
       try {
         const count = await pullBranch(repo);
-        notifySuccess(count ? `Pull completed: ${count} commit(s).` : "Already up to date.");
+        notifySuccess(
+          count ? `Pull completed: ${count} commit(s).` : "Already up to date.",
+        );
       } finally {
         // O fetch pode ter trazido algo mesmo quando o pull para.
         onSynced?.();
@@ -150,7 +157,9 @@ export function mountRemoteTile(
   async function addRemote(): Promise<void> {
     if (adding) return;
     if (remoteCount >= MAX_REMOTES) {
-      notifyWarning("This repository already has a remote. Remove it to change the URL.");
+      notifyWarning(
+        "This repository already has a remote. Remove it to change the URL.",
+      );
       return;
     }
 
@@ -212,10 +221,16 @@ export function mountRemoteTile(
     }
   }
 
+  /**
+   * TODO
+   *
+   */
   function render(remotes: RemoteInfo[]): void {
     listEl.innerHTML = "";
     countEl.textContent =
-      remotes.length === 0 ? "none" : `${remotes.length} remote${remotes.length > 1 ? "s" : ""}`;
+      remotes.length === 0
+        ? "none"
+        : `${remotes.length} remote${remotes.length > 1 ? "s" : ""}`;
     tile.setBadge(remotes.length ? String(remotes.length) : null);
 
     remoteCount = remotes.length;
@@ -275,7 +290,10 @@ export function mountRemoteTile(
     menuBtn.style.color = "var(--text-primary)";
     menuBtn.addEventListener("click", () =>
       openFileMenu(menuBtn, [
-        { label: "Remove remote", run: () => void handleDelete(remote, li, menuBtn) },
+        {
+          label: "Remove remote",
+          run: () => void handleDelete(remote, li, menuBtn),
+        },
       ]),
     );
 

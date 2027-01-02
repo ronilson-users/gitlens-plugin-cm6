@@ -15,14 +15,14 @@ Prioridade: **[agora]** (no máximo três); o resto fica para depois.
 
 ## UI
 - [ ] [agora] Ajustar a Tile do Branch
-- [ ] Ajustar o botão de auth
+- [ ] Ajustar o botão de auth(quando ter um usuario botao desabilitado e backgorund azul)
 - [ ] Alinhar cores secundárias igual ao worktree
 - [ ] Aumentar o ícone do botão da sidebar (pequeno demais)
 - [ ] Analisar cores dos botões
 - [ ] Topo do grafo: encurtar "(since last fetch)" para não quebrar a linha
 
 ### Redesenho do Commit Graph
-- [x ] Linha compacta, com o avatar como nó do grafo
+- [x] Linha compacta, com o avatar como nó do grafo
 - [ ] Working Changes com círculo tracejado ligado ao HEAD
 
 ## Desempenho
@@ -75,7 +75,7 @@ Cuidados:
 - [ ] Limpeza de branches mergeadas
 - [ ] GitHub Merge Queue e monitoramento de agents
 
-## Feito
+## CONCLUÍDAS
 
 ### Commit Graph
 - [x] Histórico com branches

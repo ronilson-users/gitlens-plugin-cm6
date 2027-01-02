@@ -56,7 +56,6 @@ interface Commands {
 
 const GITLENS_OPEN_PAGE_COMMAND = "gitlens.openPage";
 
-// TODO
 
 // -----------------------------------------------------------------
 // Tipagem mínima do "Settings Object" nativo do Acode (3º argumento

@@ -696,6 +696,9 @@ function actionButton(label: string, style = ""): HTMLButtonElement {
   button.className = "gl-btn gl-btn--outline gl-btn--sm gl-btn--auto";
   // A borda do tema some no fundo escuro.
   button.style.borderColor = "rgba(128,128,128,0.45)";
+  // O grafo segue o tema do Acode; a cor do --outline é só para fundo escuro.
+  button.style.color = "var(--primary-text-color)";
+  button.style.background = "transparent";
   return button;
 }
 
