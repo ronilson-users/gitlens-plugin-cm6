@@ -36,7 +36,8 @@
   min-width: 0;
   box-sizing: border-box;
   background: var(--bg-secondary);
-  color: var(--text-primary);
+  // O tema claro do Acode sobrescreve a cor dos inputs.
+  color: var(--text-primary) !important;
   border: 1px solid var(--border-color);
   font-family: var(--font-family);
   font-size: var(--font-size-base);

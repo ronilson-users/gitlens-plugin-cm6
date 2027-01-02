@@ -43,7 +43,7 @@ function commitList(title: string, commits: CommitInfo[]): HTMLElement {
   }
   details.appendChild(list);
   if (commits.length > COMMITS_SHOWN) {
-    details.appendChild(el("div", MUTED, `Mostrando os ${COMMITS_SHOWN} mais recentes.`));
+    details.appendChild(el("div", MUTED, `Showing the ${COMMITS_SHOWN} most recent.`));
   }
   return details;
 }
@@ -59,7 +59,7 @@ export function mountSearchCompareTile(
     "background:var(--secondary-color,#2d2f33);color:var(--text-primary);";
   const base = el("select", selectStyle);
   const target = el("select", selectStyle);
-  base.setAttribute("aria-label", "Branch base");
+  base.setAttribute("aria-label", "Base branch");
   target.setAttribute("aria-label", "Compare with");
 
   const swap = el(
@@ -69,7 +69,7 @@ export function mountSearchCompareTile(
     "⇄",
   );
   swap.type = "button";
-  swap.setAttribute("aria-label", "Inverter branches");
+  swap.setAttribute("aria-label", "Swap branches");
 
   const button = el("button", "", "Compare");
   button.type = "button";
@@ -110,13 +110,13 @@ export function mountSearchCompareTile(
     const from = base.value;
     const to = target.value;
     if (!from || !to || from === to) {
-      message("Escolha duas branches diferentes.");
+      message("Choose two different branches.");
       return;
     }
 
     const mine = ++token;
     button.disabled = true;
-    output.replaceChildren(createLoading("Comparando..."));
+    output.replaceChildren(createLoading("Comparing..."));
     try {
       const result = await repo.compare(from, to);
       if (disposed || mine !== token) return;
@@ -157,7 +157,7 @@ export function mountSearchCompareTile(
         files.appendChild(renderFile(source, result.targetOid, file));
       }
       if (result.files.length > FILES_SHOWN) {
-        files.appendChild(el("div", MUTED, `Mostrando os primeiros ${FILES_SHOWN}.`));
+        files.appendChild(el("div", MUTED, `Showing the first ${FILES_SHOWN}.`));
       }
       output.appendChild(files);
     } catch (err) {

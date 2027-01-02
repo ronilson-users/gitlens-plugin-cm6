@@ -159,6 +159,7 @@
     <li><b>Paid:</b> <code>/data/data/com.foxdebug.acode/files/public</code></li>
   </ul>
   <p style="color:#9a9aa5">Both are supported.</p>
+  <p style="color:#9a9aa5">Folders on a removable SD card are not supported yet.</p>
 </div>
 
 <div style="background:#1e1e24;border:1px solid #333;border-radius:5px;padding:19px;margin:12px 0">

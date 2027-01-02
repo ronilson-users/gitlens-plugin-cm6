@@ -200,6 +200,6 @@ export function notifyGitError(err: unknown, fallbackMessage?: string): void {
   // um `.code` presente mas não mapeado, o fallback ali também usa esse
   // mesmo título. Então é esse título, não `info.code !== null`, que
   // indica "mensagem crua, sem tradução".
-  const isRecognized = info.title !== "Erro do Git";
+  const isRecognized = info.title !== "Git error";
   notifyError(isRecognized || !fallbackMessage ? info.message : fallbackMessage);
 }

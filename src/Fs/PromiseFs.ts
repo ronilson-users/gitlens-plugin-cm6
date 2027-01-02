@@ -433,10 +433,13 @@ export class PromiseFs implements FileSystem.FsClientPromise {
       debugLog(`[PromiseFs.mkdir] sucesso, result=`, result);
       return result;
     } catch (error) {
+      // Pai inexistente chega como texto (SAF) ou como { code: 1 } (file://).
+      // O isomorphic-git precisa do ENOENT para criar o pai e tentar de novo.
+      const notFound =
+        (typeof error === "string" && error.includes("java.io.FileNotFoundException")) ||
+        (error as { code?: unknown } | null)?.code === 1;
+      if (notFound) throw new ENOENT();
       console.error(`[PromiseFs.mkdir] falhou em dirnameUri="${dirnameUri}" basename="${basename}":`, error);
-      if (typeof error === "string" && error.includes("java.io.FileNotFoundException")) {
-        throw new ENOENT();
-      }
       throw error;
     }
   }

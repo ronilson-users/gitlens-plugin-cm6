@@ -38,6 +38,7 @@ pack-zip.js
 skills-lock.json
 scripts/
 .claude/
+.agents/
 dist/main.js
 ade-tasks.json
 

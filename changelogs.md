@@ -13,6 +13,11 @@
 ### Fixed
 - Terminal Public folders now work in the free version of Acode.
 - Folders opened as `file:///storage/emulated/0/...` now resolve to the correct path.
+- Initializing a repository no longer fails with "Path not found" in `file://` folders.
+- Terminal folders now use the built-in Git when native Git is not available.
+- Form fields are readable with Acode's light theme.
+- Translated the remaining Portuguese interface messages to English.
+- Custom error messages are shown again for unrecognized Git errors.
 
 ## v1.0.1
 

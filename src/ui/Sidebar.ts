@@ -479,7 +479,7 @@ private renderNotARepo(dir: string): HTMLElement {
     // Commits recentes
     // ---------------------------------------------------------------
     const commitsTile = new Tile({
-      title: "Commits Recentes",
+      title: "Recent Commits",
       defaultOpen: false,
       icon: ICON_HISTORY,
       accentColor: "var(--accent-color)",

@@ -9,8 +9,23 @@ import type { CommitInfo, GitAuthor, RawFileStatus } from "./gitRepo";
 
 const TERMINAL = /com\.foxdebug\.acode(?:free)?\/files(\/public(?:\/.*?)?)\/?$/;
 
+// Os comandos em segundo plano podem não ter Git (ex.: Acode grátis).
+let gitMissing = false;
+let probe: Promise<void> | null = null;
+
+function checkGit(): Promise<void> {
+  return (probe ??= (async () => {
+    const executor = (window as any).Executor;
+    const output = await executor.execute("sh -c 'command -v git || true'", true);
+    gitMissing = !String(output ?? "").trim();
+  })().catch(() => {
+    gitMissing = true;
+    probe = null; // o terminal pode ser instalado depois
+  }));
+}
+
 export function terminalPath(dir: string): string | null {
-  const match = dir.match(TERMINAL);
+  const match = gitMissing ? null : dir.match(TERMINAL);
   return match ? decodeURIComponent(match[1]) : null;
 }
 
@@ -480,13 +495,11 @@ export function installNativeGit(target: { prototype: object }): void {
   const proto = target.prototype as Record<string, any>;
   for (const name of Object.keys(native)) {
     const original = proto[name];
-    proto[name] = function (this: { dir: string }, ...args: unknown[]) {
+    proto[name] = async function (this: { dir: string }, ...args: unknown[]) {
+      if (TERMINAL.test(this.dir)) await checkGit();
+      // Sem Git no terminal, segue o isomorphic-git.
       if (!terminalPath(this.dir)) return original.apply(this, args);
-      try {
-        assertSafeRefs(name, args);
-      } catch (error) {
-        return Promise.reject(error);
-      }
+      assertSafeRefs(name, args);
       return native[name](this.dir, ...args);
     };
   }

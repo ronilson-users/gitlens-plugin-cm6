@@ -34,7 +34,7 @@ export function mountAuthorTile(
 
   const nameInput = document.createElement("input");
   nameInput.type = "text";
-  nameInput.placeholder = "Nome (user.name)";
+  nameInput.placeholder = "Name (user.name)";
   nameInput.className = "gl-input gl-author-form__input";
   nameInput.autocomplete = "name";
 
@@ -126,7 +126,7 @@ export function mountAuthorTile(
       configured = true;
       tile.setBadge(null);
       settingsStore.setMany({ userName: name, userEmail: email });
-      notifySuccess("Autor salvo.");
+      notifySuccess("Author saved.");
     } catch (err) {
       console.error("[AuthorTile] setAuthor falhou:", err);
       notifyError("Could not save the author.");
